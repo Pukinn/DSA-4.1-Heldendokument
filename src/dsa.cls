@@ -109,6 +109,9 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \newlength\dsaOldParindent
+\newlength\ritualnamew
+\newlength\ritualwirkw
+\newlength\rituallen
 \newenvironment{dsaCharacterSheet}{
   \pagebreak
   \setlength{\dsaOldParindent}{\parindent}

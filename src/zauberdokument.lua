@@ -31,4 +31,22 @@ function zauberdokument.asp_regeneration()
   end
 end
 
+-- Setzt die Spaltenbreiten \ritualnamew (Ritualname) und \ritualwirkw (Wirkung / Anmerkung).
+-- Der Name ist so breit wie der längste angezeigte Name (höchstens max_name), die
+-- Gesamtbreite beider Spalten (total) bleibt konstant. Muss im Schriftkontext der
+-- Tabelle aufgerufen werden.
+function zauberdokument.ritual_spalten(num_rows, max_name, total)
+  tex.sprint([[\settowidth{\ritualnamew}{\scriptsize\textbf{Ritualname}}]])
+  local rituale = data.Magie.Rituale
+  for i = 1, math.min(num_rows, #rituale) do
+    tex.sprint([[\settowidth{\rituallen}{]])
+    tex.sprint(-2, rituale[i][1])
+    tex.sprint([[}\ifdim\rituallen>\ritualnamew\ritualnamew=\rituallen\fi]])
+  end
+  -- kleine Reserve, damit der längste Name sicher nicht umbricht
+  tex.sprint(string.format(
+    [[\addtolength{\ritualnamew}{0.5pt}\ifdim\ritualnamew>%s\ritualnamew=%s\fi]], max_name, max_name))
+  tex.sprint(string.format([[\ritualwirkw=\dimexpr %s-\ritualnamew\relax]], total))
+end
+
 return zauberdokument
