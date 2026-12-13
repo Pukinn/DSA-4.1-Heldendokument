@@ -146,7 +146,7 @@
 </code></pre><p>    Jeder dieser Werte ist optional, ihre Reihenfolge beliebig.
     Die Struktur der einzelnen Elemente wird bei dem jeweiligen verlinkten Typen beschrieben.
     Wird ein Element nicht angegeben, erhält es einen Standard-Wert, was in der Regel bedeutet, dass die Daten leer sind; Ausnahmen sind beim Typen angegeben.
-  </p></section><section><h2 id="Layout">Layout (<a href="#List">List</a>)</h2><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><a href="#Front">Front</a>, <a href="#Talentliste">Talentliste</a>, <a href="#Kampfbogen">Kampfbogen</a>, <a href="#Ausruestungsbogen">Ausruestungsbogen</a>, <a href="#Liturgiebogen">Liturgiebogen</a>, <a href="#Zauberdokument">Zauberdokument</a>, <a href="#Zauberliste">Zauberliste</a>, <a href="#Ereignisliste">Ereignisliste</a></table>
+  </p></section><section><h2 id="Layout">Layout (<a href="#List">List</a>)</h2><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><a href="#Front">Front</a>, <a href="#Talentliste">Talentliste</a>, <a href="#Kampfbogen">Kampfbogen</a>, <a href="#Ausruestungsbogen">Ausruestungsbogen</a>, <a href="#Liturgiebogen">Liturgiebogen</a>, <a href="#Zauberdokument">Zauberdokument</a>, <a href="#ZauberdokumentQuer">ZauberdokumentQuer</a>, <a href="#Zauberliste">Zauberliste</a>, <a href="#Ereignisliste">Ereignisliste</a></table>
 
 <p>Definiert, welche Seiten in welcher Reihenfolge generiert werden.
 Für die einzelnen Seiten können weitere Spezifikationen vorgenommen werden, dies ist bei den Typen der
@@ -308,7 +308,11 @@ einzelnen Seiten beschrieben.</p>
 
 <h3 id="Zauberdokument">Zauberdokument (<a href="#Record">Record</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><ul class="rowitem"><li>VorUndNachteile</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">5</span></code></ul><ul class="rowitem"><li>Sonderfertigkeiten</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">5</span></code></ul><ul class="rowitem"><li>Rituale</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">30</span></code></ul><ul class="rowitem"><li>Ritualkenntnis</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">2</span></code></ul><ul class="rowitem"><li>Artefakte</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">9</span></code></ul><ul class="rowitem"><li>Notizen</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">7</span></code></ul></td></tr></table>
 
-<p>Zauberdokument.</p>
+<p>Zauberdokument (Hochformat).</p>
+
+<h3 id="ZauberdokumentQuer">ZauberdokumentQuer (<a href="#Record">Record</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><ul class="rowitem"><li>VorUndNachteile</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">4</span></code></ul><ul class="rowitem"><li>Sonderfertigkeiten</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">4</span></code></ul><ul class="rowitem"><li>Rituale</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">15</span></code></ul><ul class="rowitem"><li>Ritualkenntnis</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">1</span></code></ul><ul class="rowitem"><li>Artefakte</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">7</span></code></ul><ul class="rowitem"><li>Notizen</li><li><a href="#Zeilen">Zeilen</a></li><li><code><span class="num">6</span></code></ul></td></tr></table>
+
+<p>Zauberdokument im Querformat. Gleicher Aufbau wie das Zauberdokument, aber mit breiteren Ritualzeilen und daher weniger Zeilen als Standard.</p>
 
 <h3 id="Zauberliste">Zauberliste (<a href="#Primitive">Primitive</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>inner</th><td>void</td></tr>
 <tr><th>optional</th><td>true</td></tr>

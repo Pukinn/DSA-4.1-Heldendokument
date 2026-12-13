@@ -304,9 +304,35 @@ setmetatable(value_line.labels, {
   end
 })
 
+-- hspace = "fill": Einträge werden gleichmäßig auf die Zeilenbreite (\linewidth) verteilt,
+-- der Abstand zwischen den Einträgen ist überall gleich groß.
+local function value_line_fill(self, items, v_len)
+  tex.sprint([[\bgroup\noindent\hbox to \linewidth{]])
+  for i, p in ipairs(items) do
+    if i ~= 1 then
+      tex.sprint([[\hfill]])
+    end
+    tex.sprint([[\textmansontt{\bfseries ]])
+    local info = self.labels(p)
+    local label = type(info) == "table" and info[1] or info
+    tex.sprint(-2, label)
+    tex.sprint([[:}\makebox[]] .. v_len .. [[][c]{\strut ]])
+    if type(info) == "table" then
+      tex.sprint(-2, info[2])
+    else
+      tex.sprint(-2, data:cur(p))
+    end
+    tex.sprint("}")
+  end
+  tex.print([[}\egroup]])
+end
+
 function value_line.render(self, items, hspace, v_len)
   if v_len == nil then
     v_len = "1cm"
+  end
+  if hspace == "fill" then
+    return value_line_fill(self, items, v_len)
   end
   tex.sprint([[\bgroup\setlength{\tabcolsep}{0pt}\begin{tabular}{]])
   for i=1,#items do
@@ -341,6 +367,7 @@ local pages_source = {
   Ausruestungsbogen = "ausruestung.tex",
   Liturgiebogen     = "liturgien.tex",
   Zauberdokument    = "zauberdokument.tex",
+  ZauberdokumentQuer = "zauberdokument.tex",
   Zauberliste       = "zauberliste.tex",
   Ereignisliste     = "ereignisse.tex",
 }
@@ -349,6 +376,7 @@ function common.pages()
   for i,p in ipairs(data.Layout.value) do
     local pKind = getmetatable(p).name
     tex.print([[\directlua{common.current_page = data.Layout[]] .. tostring(i) .. "]}")
+    tex.print(pKind == "ZauberdokumentQuer" and [[\dsaquertrue]] or [[\dsaquerfalse]])
     tex.print("\\input{" .. pages_source[pKind] .. "}")
   end
 end

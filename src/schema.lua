@@ -60,7 +60,7 @@ local Liturgiebogen = d.Record:def({name = "Liturgiebogen", description = "Bogen
   {"VerbindungenNotizen", Zeilen, 9},
   {"Tiere", Zeilen, 4})
 
-local Zauberdokument = d.Record:def({name = "Zauberdokument", description = "Zauberdokument."},
+local Zauberdokument = d.Record:def({name = "Zauberdokument", description = "Zauberdokument (Hochformat)."},
   {"VorUndNachteile", Zeilen, 5},
   {"Sonderfertigkeiten", Zeilen, 5},
   {"Rituale", Zeilen, 30},
@@ -68,12 +68,20 @@ local Zauberdokument = d.Record:def({name = "Zauberdokument", description = "Zau
   {"Artefakte", Zeilen, 9},
   {"Notizen", Zeilen, 7})
 
+local ZauberdokumentQuer = d.Record:def({name = "ZauberdokumentQuer", description = "Zauberdokument im Querformat. Gleicher Aufbau wie das Zauberdokument, aber mit breiteren Ritualzeilen und daher weniger Zeilen als Standard."},
+  {"VorUndNachteile", Zeilen, 4},
+  {"Sonderfertigkeiten", Zeilen, 4},
+  {"Rituale", Zeilen, 15},
+  {"Ritualkenntnis", Zeilen, 1},
+  {"Artefakte", Zeilen, 7},
+  {"Notizen", Zeilen, 6})
+
 local Zauberliste = d.Primitive:def({name = "Zauberliste", description = "Zauberliste."}, "void", true)
 local Ereignisliste = d.Primitive:def({name = "Ereignisliste", description = "Ereignisliste."}, "void", true)
 
 d:singleton(d.List, {name = "Layout", item_name = "Seite"}, {
   Front, Talentliste, Kampfbogen, Ausruestungsbogen, Liturgiebogen,
-  Zauberdokument, Zauberliste, Ereignisliste
+  Zauberdokument, ZauberdokumentQuer, Zauberliste, Ereignisliste
 }) {
   Front {},
   Talentliste {

@@ -113,18 +113,54 @@
 \newlength\ritualwirkw
 \newlength\rituallen
 \newlength\ritualdauerw
+% Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
+\newif\ifdsaquer
+\newif\ifdsaquerseite
 \newenvironment{dsaCharacterSheet}{
   \pagebreak
+  \ifdsaquer
+    \dsaquerseitetrue
+    % geometry kann die Papiergröße nicht ändern (\newgeometry); daher Seitengröße und Satzspiegel
+    % von Hand umstellen. Die Zuweisungen sind lokal zur Umgebung und gelten am Ende wieder
+    % automatisch im Hochformat. Die Ränder bleiben identisch zum Hochformat.
+    \clearpage
+    \setlength{\paperwidth}{297mm}%
+    \setlength{\paperheight}{210mm}%
+    \setlength{\pagewidth}{\paperwidth}%
+    \setlength{\pageheight}{\paperheight}%
+    \addtolength{\textwidth}{87mm}%
+    \addtolength{\textheight}{-87mm}%
+    \makeatletter
+    \setlength{\columnwidth}{\textwidth}%
+    \setlength{\linewidth}{\textwidth}%
+    \setlength{\hsize}{\textwidth}%
+    \setlength{\@colht}{\textheight}%
+    \setlength{\@colroom}{\textheight}%
+    \setlength{\vsize}{\textheight}%
+    \makeatother
+  \else
+    \dsaquerseitefalse
+  \fi
   \setlength{\dsaOldParindent}{\parindent}
   \setlength{\parindent}{0pt}
   \ifbgwallpaper
     \ClearWallPaper
-    \setlength{\wpXoffset}{-0.3cm}%
-    \setlength{\wpYoffset}{-0.1cm}%
-    \ThisCenterWallPaper{1.0275}{img/wallpaper.jpg}%
+    \ifdsaquerseite
+      \setlength{\wpXoffset}{-0.3cm}%
+      \setlength{\wpYoffset}{-0.1cm}%
+      \ThisCenterWallPaper{1.0275}{img/wallpaper-quer.jpg}%
+    \else
+      \setlength{\wpXoffset}{-0.3cm}%
+      \setlength{\wpYoffset}{-0.1cm}%
+      \ThisCenterWallPaper{1.0275}{img/wallpaper.jpg}%
+    \fi
   \fi
 }{
   \setlength{\parindent}{\dsaOldParindent}
+  \ifdsaquerseite
+    \clearpage
+    \dsaquerseitefalse
+  \fi
 }
 
 % Set default value for border spacing within character sheet boxes

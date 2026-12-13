@@ -2,7 +2,10 @@
 \begin{dsaCharacterSheet}
 
 \begin{dsaSheetBox}[\textwidth]%
-    \directlua{common.value_line:render({"MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"}, "16pt")}
+    \directlua{
+        common.value_line:render({"MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"},
+            getmetatable(common.current_page).name == "ZauberdokumentQuer" and "fill" or "16pt")
+    }
 \end{dsaSheetBox}
 
 \vspace{-16pt}
@@ -19,7 +22,7 @@
     \renewcommand{\arraystretch}{1}
     \setlength{\tabcolsep}{2pt}
     \normalfont\fontsize{8}{12}\selectfont
-    \directlua{zauberdokument.ritual_spalten(common.current_page.Rituale)}%
+    \directlua{zauberdokument.ritual_spalten(common.current_page.Rituale, \number\linewidth)}%
     % nicematrix expandiert Makros im Spaltenpräambel nicht, daher \ritualcols vorher expandieren
     \begingroup
     \expandafter\NiceTabular\expandafter{\ritualcols}

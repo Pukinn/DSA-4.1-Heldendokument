@@ -124,6 +124,10 @@
                 ${pkgs.unzip}/bin/unzip -p ${fanpaket} "Das Schwarze Auge - Fanpaket - 2013.06.28/Logo - Fanprodukt.png" >"$out/share/img/logo-fanprodukt.png"
                 ${poppler-utils}/bin/pdfimages -f 1 -l 1 "${wds-handouts}" wds
                 ${imagemagick}/bin/convert wds-001.ppm "$out/share/img/wallpaper.jpg"
+                # Querformat: oberer Streifen des Hochformat-Hintergrunds (Seitenverhältnis A4 quer)
+                WP_W=$(${imagemagick}/bin/identify -format %w wds-001.ppm)
+                WP_H=$(( WP_W * 707 / 1000 ))
+                ${imagemagick}/bin/convert wds-001.ppm -gravity North -crop "''${WP_W}x''${WP_H}+0+0" +repage "$out/share/img/wallpaper-quer.jpg"
                 cp import.xsl heldensoftware-meta.xml "$out/share"
 
                 printenv GENERATOR >$out/bin/dsa41held

@@ -33,7 +33,8 @@ end
 
 -- Ritualtabelle: Spaltenbreiten und optionale Spalte "Wirkungsdauer".
 local RIT_DAUER = 2.0      -- cm, Breite der Dauer-Spalte ohne Wirkungsdauer
-local RIT_NAME_WIRKUNG = 11.9  -- cm, Gesamtbreite von Name + Wirkung ohne Wirkungsdauer
+local RIT_NAME_WIRKUNG = 11.9  -- cm, Gesamtbreite von Name + Wirkung ohne Wirkungsdauer (Hochformat)
+local RIT_BREITE_HOCH = 18.4   -- cm, Breite des Tabelleninhalts im Hochformat; Mehrbreite geht an die Wirkung
 local RIT_NAME_MAX = 4.0   -- cm, Maximalbreite der Namensspalte
 
 local ritual_mit_wirkungsdauer = false
@@ -51,7 +52,7 @@ local RIT_WIRKUNGSDAUER = 9
 -- erscheint eine zweite Dauer-Spalte; beide Dauer-Spalten sind 2/3 der normalen Breite,
 -- die fehlende Breite wird der Wirkung abgezogen. Muss im Schriftkontext der Tabelle
 -- aufgerufen werden.
-function zauberdokument.ritual_spalten(num_rows)
+function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   local rituale = data.Magie.Rituale
   local anzahl = math.min(num_rows, #rituale)
 
@@ -74,15 +75,19 @@ function zauberdokument.ritual_spalten(num_rows)
     [[\addtolength{\ritualnamew}{0.5pt}\ifdim\ritualnamew>%.5fcm\ritualnamew=%.5fcm\fi]],
     RIT_NAME_MAX, RIT_NAME_MAX))
 
+  -- Im Querformat ist die Box breiter; die zusätzliche Breite bekommt die Wirkung.
+  local extra = (linewidth_sp - tex.sp(RIT_BREITE_HOCH .. "cm")) / tex.sp("1cm")
+  local name_wirkung = RIT_NAME_WIRKUNG + extra
+
   local dauer, total, dauerspalten, wdkopf
   if ritual_mit_wirkungsdauer then
     dauer = RIT_DAUER * 2 / 3
-    total = RIT_NAME_WIRKUNG - (2 * dauer - RIT_DAUER)
+    total = name_wirkung - (2 * dauer - RIT_DAUER)
     dauerspalten = [[|x{\ritualdauerw}]]
     wdkopf = [[\scriptsize\textbf{WD} &]]
   else
     dauer = RIT_DAUER
-    total = RIT_NAME_WIRKUNG
+    total = name_wirkung
     dauerspalten = ""
     wdkopf = ""
   end

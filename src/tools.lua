@@ -81,6 +81,7 @@ local pages_source = {
   Ausruestungsbogen = "ausruestung.tex",
   Liturgiebogen     = "liturgien.tex",
   Zauberdokument    = "zauberdokument.tex",
+  ZauberdokumentQuer = "zauberdokument.tex",
   Zauberliste       = "zauberliste.tex",
   Ereignisliste     = "ereignisse.tex",
 }
