@@ -33,6 +33,47 @@ Dieses befindet sich im DSA 4.1 Fanpaket, das von Ulisses heruntergeladen wird.
 Während das Hintergrundbild offenkundig nicht weiterverbreitet werden kann, hat das Fanpaket eine komplizierte Lizenz.
 Da wir ohnehin bereits etabliert haben, dass Weiterverbreitung schon wegen der Schriftarten nicht legal ist, müssen wir uns hierüber keinen Kopf machen.
 
+## Änderungen lokal testen
+
+Die Befehle in der Benutzerdokumentation (`nix build github:flyx/DSA-4.1-Heldendokument#...`) bauen den Stand von GitHub.
+Um eigene Änderungen zu testen, wird stattdessen das lokale Verzeichnis (`.`) gebaut.
+Dabei beachtet Nix nur Dateien, die von Git getrackt werden; neue Dateien müssen daher vorher mit `git add` hinzugefügt werden.
+Uncommittete Änderungen an getrackten Dateien werden übernommen (Nix warnt, dass der Git-Tree „dirty“ ist, was in diesem Fall erwünscht ist).
+
+Als Arbeitsverzeichnis für Testhelden und erzeugte PDFs bietet sich der Ordner `test` an, der in der `.gitignore` steht:
+
+```bash
+mkdir -p test
+# falls Flakes nicht global aktiviert sind, vor „build“ einfügen:
+#   --extra-experimental-features "nix-command flakes"
+nix build .#dsa41held -o test/dsa
+cp templates/profan.lua test/held.lua   # oder eine eigene Heldendatei
+test/dsa/bin/dsa41held validate test/held.lua
+test/dsa/bin/dsa41held pdf -w test/held.lua
+```
+
+Das PDF wird neben die Heldendatei geschrieben, hier also nach `test/held.pdf`.
+Mit `-w` wird ein weißer Hintergrund benutzt; das Hintergrundbild ist für Layoutänderungen nicht nötig.
+Der Befehl `nix build .#dsa41held` muss nach jeder Änderung an den Quellen in `src` erneut ausgeführt werden.
+
+Die Formatdokumentation (`docs/format.html`) wird aus `schema.lua` generiert.
+Nach Änderungen am Schema wird sie mit `make doc` neu gebaut und zusammen mit der Änderung eingecheckt.
+
+Das Webinterface lässt sich ebenfalls aus dem lokalen Stand bauen.
+Dafür wird das Docker-Image aus der Flake gebaut und geladen; `build.dockerfile` ist dafür ungeeignet, weil es den Stand von GitHub baut:
+
+```bash
+nix build .#dsa41held_webui-docker -o test/webui-image
+docker load < test/webui-image
+docker run --rm -p 8080:80 dsa41held_webui-docker:latest
+```
+
+Das Webinterface ruft lediglich `dsa41held` auf; für Änderungen an den Seiten selbst reicht daher der Test mit `dsa41held pdf`.
+
+**Hinweis:** Liegt das Repository in einem synchronisierten Ordner (z.B. Nextcloud), landen die Ausgaben in `test` ebenfalls in der Synchronisierung.
+Das betrifft insbesondere die Symlinks in den Nix-Store.
+Dann ist es sinnvoll, `test` von der Synchronisierung auszunehmen.
+
 ## Einzelheiten zum Aufbau der LaTeX-Quellen
 
 Alle für das Dokument selbst relevante Quelldateien befinden sich im Ordner `src`.

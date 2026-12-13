@@ -24,9 +24,13 @@ end
 function common.fixed_length_row(l, prepend_empty)
   return function(output_funcs, v)
     desired_num = prepend_empty and l - 1 or l
-    values = {unpack(v, 1, desired_num)}
-    while #values < desired_num do
-      table.insert(values, "")
+    -- Leere optionale Werte sind nil; Lücken müssen mit "" gefüllt werden,
+    -- sonst gehen nachfolgende Spalten verloren.
+    local values = {}
+    for i=1,desired_num do
+      local item = v[i]
+      if item == nil then item = "" end
+      values[i] = item
     end
     if prepend_empty then
       common.row(output_funcs, "", unpack(values))
@@ -362,6 +366,31 @@ function common.render_delta(input)
     input = string.format("%s%d", sign, math.round(math.abs(input)))
   end
   tex.sprint(-2, input)
+end
+
+-- Gibt ein Gewicht in Stein nach Größe gerundet mit Komma aus:
+-- < 0.1: 3 Nachkommastellen, < 1: 2, < 10: 1, sonst 0. Nachkommanullen entfallen.
+function common.format_gewicht(v)
+  if type(v) ~= "number" then
+    return v
+  end
+  local a = math.abs(v)
+  local decimals = a < 0.1 and 3 or a < 1 and 2 or a < 10 and 1 or 0
+  -- kaufmännisch runden (string.format rundet bei exakten Hälften zur geraden Ziffer)
+  local factor = 10 ^ decimals
+  local rounded = (v < 0 and -math.floor(-v * factor + 0.5) or math.floor(v * factor + 0.5)) / factor
+  local s = string.format("%." .. decimals .. "f", rounded)
+  if decimals > 0 then
+    s = s:gsub("0+$", ""):gsub("%.$", "")
+  end
+  if v > 0 and tonumber(s) == 0 then
+    return "<0,001"
+  end
+  return (s:gsub("%.", ","))
+end
+
+function common.render_gewicht(v)
+  tex.sprint(-2, common.format_gewicht(v))
 end
 
 function common.merkmalliste(input, zauber)

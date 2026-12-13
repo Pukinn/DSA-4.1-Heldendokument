@@ -592,7 +592,8 @@ function schema.Waffen.Ruestung.example(printer)
 }]])
 end
 
-local Gegenstand = d.Row:def({name = "Gegenstand", description = "Ein Ausrüstungsgegenstand."}, {"Name", String}, {"Gewicht", OptNum, {}}, {"Getragen", String, ""})
+local Gewichtswert = d.Primitive:def({name = "Gewichtswert", description = "Gewicht in Stein (1 Stein = 1 kg, 1 Unze = 0.025 Stein), beliebig viele Nachkommastellen erlaubt. Dezimaltrenner ist der Punkt. Auf dem Bogen wird der Wert nach Größe gerundet: unter 0.1 mit drei, unter 1 mit zwei, unter 10 mit einer, ab 10 mit keiner Nachkommastelle."}, "number", true, 8, 0)
+local Gegenstand = d.Row:def({name = "Gegenstand", description = "Ein Ausrüstungsgegenstand."}, {"Name", String}, {"Gewicht", Gewichtswert, {}}, {"Getragen", String, ""})
 local Rationen = d.Row:def({name = "Rationen", description = "Proviant oder Trank mit Rationen."}, {"Name", String}, {"Ration1", OptNum, {}}, {"Ration2", OptNum, {}}, {"Ration3", OptNum, {}}, {"Ration4", OptNum, {}})
 
 d:singleton(d.Multivalue, {name = "Kleidung", description = "Mehrzeiliger Text für den Kleidungs-Kasten auf dem Ausrüstungsbogen."}, String)
@@ -605,9 +606,10 @@ end
 d:singleton(d.List, {name = "Ausruestung", description = "Liste von Ausrüstungsgegenständen."}, {Gegenstand})
 function schema.Ausruestung.example(printer)
   printer:highlight([[Ausruestung {
-  {"Tusche"},
-  {"Gänsekiele"},
-  {"Federmesser"}
+  {"Tusche", 0.05},
+  {"Gänsekiele", 0.025},
+  {"Federmesser", 0.2, "Gürtel"},
+  {"Reisesack", 1.5, "Rücken"}
 }]])
 end
 

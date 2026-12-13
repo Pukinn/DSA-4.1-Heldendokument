@@ -162,7 +162,7 @@
                 dsa41held_webui
               ];
               config = {
-                Cmd = "/bin/dsa41held_webui";
+                Cmd = [ "/bin/dsa41held_webui" ];
                 ExposedPorts = {
                   "80" = { };
                 };

@@ -913,14 +913,23 @@ einzelnen Seiten beschrieben.</p>
 <p>Liste von Ausrüstungsgegenständen.</p>
 
 <div class="example"><h4>Beispiel</h4><pre><code>Ausruestung <span class="sym">{</span>
-  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Tusche</span><span class="sym">"</span><span class="sym">},</span>
-  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Gänsekiele</span><span class="sym">"</span><span class="sym">},</span>
-  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Federmesser</span><span class="sym">"</span><span class="sym">}</span>
+  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Tusche</span><span class="sym">"</span><span class="sym">,</span> <span class="num">0</span>.<span class="num">05</span><span class="sym">},</span>
+  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Gänsekiele</span><span class="sym">"</span><span class="sym">,</span> <span class="num">0</span>.<span class="num">025</span><span class="sym">},</span>
+  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Federmesser</span><span class="sym">"</span><span class="sym">,</span> <span class="num">0</span>.<span class="num">2</span><span class="sym">,</span> <span class="sym">"</span><span class="metasym">Gürtel</span><span class="sym">"</span><span class="sym">},</span>
+  <span class="sym">{</span><span class="sym">"</span><span class="metasym">Reisesack</span><span class="sym">"</span><span class="sym">,</span> <span class="num">1</span>.<span class="num">5</span><span class="sym">,</span> <span class="sym">"</span><span class="metasym">Rücken</span><span class="sym">"</span><span class="sym">}</span>
 <span class="sym">}</span></code></pre></div>
 
-<h3 id="Gegenstand">Gegenstand (<a href="#Row">Row</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><ul class="rowitem"><li>Name</li><li><a href="#String">String</a></li><li><em>kein default</em></ul><ul class="rowitem"><li>Gewicht</li><li><a href="#OptNum">OptNum</a></li><li><code><span class="sym">{</span><span class="sym">}</span></code></ul><ul class="rowitem"><li>Getragen</li><li><a href="#String">String</a></li><li><code><span class="sym">"</span><span class="sym">"</span></code></ul></td></tr></table>
+<h3 id="Gegenstand">Gegenstand (<a href="#Row">Row</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><ul class="rowitem"><li>Name</li><li><a href="#String">String</a></li><li><em>kein default</em></ul><ul class="rowitem"><li>Gewicht</li><li><a href="#Gewichtswert">Gewichtswert</a></li><li><code><span class="sym">{</span><span class="sym">}</span></code></ul><ul class="rowitem"><li>Getragen</li><li><a href="#String">String</a></li><li><code><span class="sym">"</span><span class="sym">"</span></code></ul></td></tr></table>
 
 <p>Ein Ausrüstungsgegenstand.</p>
+
+<h3 id="Gewichtswert">Gewichtswert (<a href="#Primitive">Primitive</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>inner</th><td>number</td></tr>
+<tr><th>optional</th><td>true</td></tr>
+<tr><th>decimals</th><td>8</td></tr>
+<tr><th>min</th><td>0</td></tr>
+</table>
+
+<p>Gewicht in Stein (1 Stein = 1 kg, 1 Unze = 0.025 Stein), beliebig viele Nachkommastellen erlaubt. Dezimaltrenner ist der Punkt. Auf dem Bogen wird der Wert nach Größe gerundet: unter 0.1 mit drei, unter 1 mit zwei, unter 10 mit einer, ab 10 mit keiner Nachkommastelle.</p>
 
 </section><section><h2 id="Proviant">Proviant (<a href="#List">List</a>)</h2><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>items</th><td><a href="#Rationen">Rationen</a></table>
 

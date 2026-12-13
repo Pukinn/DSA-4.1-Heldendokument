@@ -11,3 +11,5 @@
 *.DS_Store
 outputs
 result
+**/*.code-workspace
+/test/

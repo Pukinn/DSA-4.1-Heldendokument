@@ -28,7 +28,7 @@
         \Body
             \dsaTHeading{\Large Ausrüstung} & \normalfont\tiny\bfseries Gewicht & \normalfont\tiny\bfseries Wo getragen? \\ \hline
             \directlua{
-                common.inner_rows(data.Ausruestung, 3, common.current_page.Gegenstaende)
+                common.inner_rows(data.Ausruestung, 3, common.current_page.Gegenstaende, {[2] = common.render_gewicht})
             }
         \end{NiceTabular}
     \end{dsaSheetBox}
