@@ -1,4 +1,5 @@
-\newcommand{\Kleidung}{
+\newcommand{\Kleidung}{%
+\ifnum\directlua{tex.sprint(common.current_page.Kleidung)}>0
     \renewcommand{\arraystretch}{1}
     \setlength{\tabcolsep}{1pt}
     \normalfont\fontsize{8}{12}\selectfont
@@ -14,6 +15,7 @@
             }
         \end{tabular}
     \end{dsaSheetBox}
+\fi
 }
 
 \newcommand{\Ausruestung}{
@@ -118,7 +120,9 @@
     \end{dsaSheetBox}
 }
 
-\newcommand{\Notizen}{
+\newcommand{\Notizen}{%
+\ifnum\directlua{tex.sprint(common.current_page.Notizen)}>0
+    \vspace{-5pt}
     \begin{dsaSheetBox}
         \begin{tabular}{p{\textwidth-1.33\tabcolsep}}
             \directlua{
@@ -130,6 +134,7 @@
             }
         \end{tabular}
     \end{dsaSheetBox}
+\fi
 }
 
 \newcommand{\VerbindNotiz}{
@@ -151,6 +156,7 @@
 }
 
 \newcommand{\Tiere}{%
+\ifnum\directlua{tex.sprint(common.current_page.Tiere)}>0
 \vspace*{-15pt}
 \begin{center}
     \LARGE\bfseries\textmansontt{\shadowtext{Tiere}}%
@@ -170,6 +176,7 @@
         }
     \end{NiceTabular}
 \end{dsaSheetBox}
+\fi
 }
 
 \newcommand{\Liturgien}{%

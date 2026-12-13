@@ -118,6 +118,7 @@
             }
         \end{tabular}
     \end{dsaSheetBox}
+	\ifnum\directlua{tex.sprint(common.current_page.Schilde)}>0
 	\vspace{-28pt}
     \begin{center}
         \LARGE\bfseries\textmansontt{\shadowtext{Schild / Parierwaffe}}%
@@ -149,6 +150,7 @@
             })
         }
     \end{dsaSheetBox}
+	\fi
 
 	\vspace{4pt}
 	\begin{minipage}{6cm}
