@@ -19,16 +19,19 @@
     \renewcommand{\arraystretch}{1}
     \setlength{\tabcolsep}{2pt}
     \normalfont\fontsize{8}{12}\selectfont
-    \directlua{zauberdokument.ritual_spalten(common.current_page.Rituale, "4cm", "11.9cm")}%
-    \begin{NiceTabular}{p{\ritualnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|x{2cm}|x{2cm}|p{\ritualwirkw}}
+    \directlua{zauberdokument.ritual_spalten(common.current_page.Rituale)}%
+    % nicematrix expandiert Makros im Spaltenpräambel nicht, daher \ritualcols vorher expandieren
+    \begingroup
+    \expandafter\NiceTabular\expandafter{\ritualcols}
     \CodeBefore
         \rowcolors{2}{white}{gray!30}
     \Body
-        \scriptsize\textbf{Ritualname} & \multicolumn{3}{c|}{\scriptsize \textbf{Probe}} & \scriptsize\textbf{Dauer} & \scriptsize\textbf{Kosten} & \scriptsize\textbf{Wirkung / Anmerkung} \\ \hline
+        \scriptsize\textbf{Ritualname} & \multicolumn{3}{c|}{\scriptsize \textbf{Probe}} & \scriptsize\textbf{Dauer} & \ritualwdkopf\scriptsize\textbf{Kosten} & \scriptsize\textbf{Wirkung / Anmerkung} \\ \hline
         \directlua{
-            common.inner_rows(data.Magie.Rituale, 7, common.current_page.Rituale)
+            zauberdokument.ritual_zeilen(common.current_page.Rituale)
         }
-    \end{NiceTabular}
+    \endNiceTabular
+    \endgroup
     \vspace{2pt}
 \end{dsaSheetBox}
 

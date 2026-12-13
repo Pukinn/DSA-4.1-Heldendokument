@@ -112,6 +112,7 @@
 \newlength\ritualnamew
 \newlength\ritualwirkw
 \newlength\rituallen
+\newlength\ritualdauerw
 \newenvironment{dsaCharacterSheet}{
   \pagebreak
   \setlength{\dsaOldParindent}{\parindent}
