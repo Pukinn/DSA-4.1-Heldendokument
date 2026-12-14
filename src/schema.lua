@@ -77,11 +77,12 @@ local ZauberdokumentQuer = d.Record:def({name = "ZauberdokumentQuer", descriptio
   {"Notizen", Zeilen, 6})
 
 local Zauberliste = d.Primitive:def({name = "Zauberliste", description = "Zauberliste."}, "void", true)
+local ZauberlisteQuer = d.Primitive:def({name = "ZauberlisteQuer", description = "Zauberliste im Querformat. Gleicher Aufbau wie die Zauberliste, aber mit breiteren Spalten für Name und Merkmale und daher weniger Zeilen pro Seite."}, "void", true)
 local Ereignisliste = d.Primitive:def({name = "Ereignisliste", description = "Ereignisliste."}, "void", true)
 
 d:singleton(d.List, {name = "Layout", item_name = "Seite"}, {
   Front, Talentliste, Kampfbogen, Ausruestungsbogen, Liturgiebogen,
-  Zauberdokument, ZauberdokumentQuer, Zauberliste, Ereignisliste
+  Zauberdokument, ZauberdokumentQuer, Zauberliste, ZauberlisteQuer, Ereignisliste
 }) {
   Front {},
   Talentliste {

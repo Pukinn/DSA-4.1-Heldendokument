@@ -369,14 +369,15 @@ local pages_source = {
   Zauberdokument    = "zauberdokument.tex",
   ZauberdokumentQuer = "zauberdokument.tex",
   Zauberliste       = "zauberliste.tex",
+  ZauberlisteQuer   = "zauberliste.tex",
   Ereignisliste     = "ereignisse.tex",
 }
 
 function common.pages()
   for i,p in ipairs(data.Layout.value) do
     local pKind = getmetatable(p).name
-    tex.print([[\directlua{common.current_page = data.Layout[]] .. tostring(i) .. "]}")
-    tex.print(pKind == "ZauberdokumentQuer" and [[\dsaquertrue]] or [[\dsaquerfalse]])
+    tex.print([[\directlua{common.current_page = data.Layout[]] .. tostring(i) .. [[]; common.current_kind = "]] .. pKind .. [["}]])
+    tex.print((pKind == "ZauberdokumentQuer" or pKind == "ZauberlisteQuer") and [[\dsaquertrue]] or [[\dsaquerfalse]])
     tex.print("\\input{" .. pages_source[pKind] .. "}")
   end
 end

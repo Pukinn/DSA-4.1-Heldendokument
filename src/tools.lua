@@ -83,6 +83,7 @@ local pages_source = {
   Zauberdokument    = "zauberdokument.tex",
   ZauberdokumentQuer = "zauberdokument.tex",
   Zauberliste       = "zauberliste.tex",
+  ZauberlisteQuer   = "zauberliste.tex",
   Ereignisliste     = "ereignisse.tex",
 }
 

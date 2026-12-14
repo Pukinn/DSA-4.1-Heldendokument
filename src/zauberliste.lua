@@ -1,5 +1,6 @@
 local schema = require("schema")
 local data = require("data")
+local common = require("common")
 
 local repraesentationen = {
   label = {
@@ -70,9 +71,42 @@ local zauberliste = {
   repraesentationen = repraesentationen
 }
 
-function zauberliste.seite(start)
+-- Zeilen pro Seite (Hochformat / Querformat)
+local ZEILEN_HOCH = 49
+local ZEILEN_QUER = 30
+-- Breite des Tabelleninhalts im Hochformat und Grundbreiten der Spalten Name und Merkmale
+local BREITE_HOCH = 18.4  -- cm
+local NAME_HOCH = 6.95    -- cm
+local MERKMALE_HOCH = 5.2 -- cm
+
+local function ist_quer()
+  -- current_page ist für Seiten ohne Parameter (void) nicht gesetzt, daher der Seitentyp separat
+  return common.current_kind == "ZauberlisteQuer"
+end
+
+local function zeilen_pro_seite()
+  return ist_quer() and ZEILEN_QUER or ZEILEN_HOCH
+end
+
+-- Setzt die Längen \zlextra (Mehrbreite gegenüber dem Hochformat), \zlnamew und \zlmerkw.
+-- Die Mehrbreite im Querformat geht je zur Hälfte an die Spalten Name und Merkmale.
+function zauberliste.spalten(linewidth_sp)
+  local extra_sp = linewidth_sp - tex.sp(BREITE_HOCH .. "cm")
+  local extra = extra_sp / tex.sp("1cm")
+  tex.sprint(string.format([[\global\zlextra=%dsp\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm]],
+    extra_sp, NAME_HOCH + extra / 2, MERKMALE_HOCH + extra / 2))
+end
+
+-- Gibt die Zeilen der Seite `seite` (ab 1) aus.
+function zauberliste.seite_nr(seite)
+  local n = zeilen_pro_seite()
+  zauberliste.seite((seite - 1) * n + 1, n)
+end
+
+function zauberliste.seite(start, n)
+  n = n or ZEILEN_HOCH
   local zauber = data.Magie.Zauber
-  for i=start,start+48 do
+  for i=start,start+n-1 do
     local z = zauber[i]
     if z == nil then
       for j=1,9 do
@@ -140,19 +174,24 @@ function zauberliste.seite(start)
       tex.sprint("&")
       tex.sprint(-2, data:lernschwierigkeit(z))
     end
-    if i ~= start+48 then
+    if i ~= start+n-1 then
       tex.sprint([[\\ \hline]])
     end
   end
 end
 
 function zauberliste.render()
+  local n = zeilen_pro_seite()
   local num = 1
   repeat
-    tex.print(string.format([[\Zauberliste{%d}]], (num-1)/49 + 1))
+    tex.print(string.format([[\Zauberliste{%d}]], (num-1)/n + 1))
     tex.print("")
-    num = num + 49
+    num = num + n
   until num > #data.Magie.Zauber
+end
+
+function zauberliste.quer()
+  return ist_quer()
 end
 
 return zauberliste

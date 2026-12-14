@@ -1,4 +1,5 @@
-\newcommand{\Zauberliste}[1]{%
+% providecommand: die Datei kann mehrfach eingebunden werden (Zauberliste und ZauberlisteQuer)
+\providecommand{\Zauberliste}[1]{%
     \begin{dsaCharacterSheet}
 
         \vspace*{-30pt}
@@ -6,12 +7,14 @@
         \vspace{-8pt}
 
         \begin{dsaSheetBox}
-            \hspace{6pt}\directlua{
-                common.value_line:render({"MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"}, "16pt")
+            \directlua{zauberliste.spalten(\number\linewidth)}%
+            \ifdsaquer\else\hspace{6pt}\fi\directlua{
+                common.value_line:render({"MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"},
+                    zauberliste.quer() and "fill" or "16pt")
             }
             \renewcommand{\arraystretch}{1.25}
             \bfseries\large\mansontt
-            \begin{tabular}{p{4cm}p{13.7cm}} \hline
+            \begin{tabular}{p{4cm}p{\dimexpr 13.7cm+\zlextra\relax}} \hline
                 Repräsentationen: & \normalfont\directlua{zauberliste.repraesentationen:render(data.Magie.Repraesentationen)} \\ \hline
                 Merkmale: & \normalfont\directlua{
                     tex.sprint(-2, common.merkmalliste(data.Magie.Merkmalskenntnis))
@@ -29,7 +32,7 @@
         \setlength{\tabcolsep}{2pt}
         \normalfont\fontsize{8}{12}\selectfont
         \begin{dsaSheetBox}
-            \begin{NiceTabular}{y{0.7cm}|p{6.95cm}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|y{0.65cm}|x{0.6cm}|p{5.2cm}|x{0.8cm}|x{0.55cm}}
+            \begin{NiceTabular}{y{0.7cm}|p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|y{0.65cm}|x{0.6cm}|p{\zlmerkw}|x{0.8cm}|x{0.55cm}}
             \CodeBefore
                 \rowcolors{2}{white}{gray!30}
             \Body
@@ -38,7 +41,7 @@
                         {1, "c|", "Seite"}, "Name", {3, "c|", "Probe"}, {1, "c|", "ZfW"}, "Komp", "Merkmale", "Rep", "Lern")
                 } \Xhline{2\arrayrulewidth}
                 \directlua{
-                    zauberliste.seite((#1 - 1) * 49 + 1)
+                    zauberliste.seite_nr(#1)
                 }
             \end{NiceTabular}
             \vspace{3pt}
