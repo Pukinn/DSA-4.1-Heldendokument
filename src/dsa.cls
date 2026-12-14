@@ -113,6 +113,8 @@
 \newlength\ritualwirkw
 \newlength\rituallen
 \newlength\ritualdauerw
+\newlength\ritualreichw
+\newlength\ritualtechw
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer
 \newif\ifdsaquerseite

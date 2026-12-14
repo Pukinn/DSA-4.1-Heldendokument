@@ -31,83 +31,132 @@ function zauberdokument.asp_regeneration()
   end
 end
 
--- Ritualtabelle: Spaltenbreiten und optionale Spalte "Wirkungsdauer".
-local RIT_DAUER = 2.0      -- cm, Breite der Dauer-Spalte ohne Wirkungsdauer
-local RIT_NAME_WIRKUNG = 11.9  -- cm, Gesamtbreite von Name + Wirkung ohne Wirkungsdauer (Hochformat)
+-- Ritualtabelle: Spaltenbreiten und optionale Spalten "Wirkungsdauer" (WD), "Reichweite" und "Technik".
+local RIT_DAUER = 2.0      -- cm, Breite der Dauer-Spalte ohne Wirkungsdauer (= Breite der Kosten-Spalte)
+local RIT_NAME_WIRKUNG = 11.9  -- cm, Gesamtbreite von Name + Wirkung ohne optionale Spalten (Hochformat)
 local RIT_BREITE_HOCH = 18.4   -- cm, Breite des Tabelleninhalts im Hochformat; Mehrbreite geht an die Wirkung
 local RIT_NAME_MAX = 4.0   -- cm, Maximalbreite der Namensspalte
+local RIT_TECHNIK_MAX = RIT_DAUER * 2.5  -- cm, Maximalbreite der Technik-Spalte (2,5 x Kosten)
+local RIT_SPALTE_PAD = 0.1552  -- cm, Platzbedarf einer zusätzlichen Spalte (2 x tabcolsep + Trennlinie)
+local RIT_UEBERSTAND = 0.1888  -- cm (5,37pt), um den die Tabelle mit den Grundbreiten über die Box hinausragt
+
+-- Die optionalen Felder stehen hinten (Index 9 bis 11), damit bestehende positionale Einträge gültig bleiben.
+local RIT_WIRKUNGSDAUER = 9
+local RIT_REICHWEITE = 10
+local RIT_TECHNIK = 11
 
 local ritual_mit_wirkungsdauer = false
+local ritual_mit_reichweite = false
+local ritual_mit_technik = false
 
 local function nicht_leer(s)
   return type(s) == "string" and s:match("%S") ~= nil
 end
 
--- Das Feld Wirkungsdauer steht hinten (Index 9), damit bestehende positionale Einträge gültig bleiben.
-local RIT_WIRKUNGSDAUER = 9
+local function irgendwo_belegt(rituale, anzahl, index)
+  for i = 1, anzahl do
+    if nicht_leer(rituale[i][index]) then
+      return true
+    end
+  end
+  return false
+end
 
--- Setzt die Spaltendefinition \ritualcols und die Längen \ritualnamew (Name) und
--- \ritualwirkw (Wirkung / Anmerkung). Der Name ist so breit wie der längste angezeigte
--- Name (höchstens RIT_NAME_MAX). Gibt es mindestens ein angezeigtes Ritual mit Wirkungsdauer,
--- erscheint eine zweite Dauer-Spalte; beide Dauer-Spalten sind 2/3 der normalen Breite,
--- die fehlende Breite wird der Wirkung abgezogen. Muss im Schriftkontext der Tabelle
--- aufgerufen werden.
+-- Misst die natürliche Breite der Spalte mit Kopfzelle `kopf` und Werten aus Feld `index`
+-- der angezeigten Rituale und legt sie in der TeX-Länge `laenge` ab (höchstens max_cm,
+-- plus kleine Reserve, damit der längste Eintrag sicher nicht umbricht).
+local function spaltenbreite_messen(laenge, kopf, rituale, anzahl, index, max_cm)
+  tex.sprint([[\settowidth{]] .. laenge .. [[}{\scriptsize\textbf{]] .. kopf .. [[}}]])
+  for i = 1, anzahl do
+    local v = rituale[i][index]
+    if type(v) == "string" and v ~= "" then
+      tex.sprint([[\settowidth{\rituallen}{]])
+      tex.sprint(-2, v)
+      tex.sprint([[}\ifdim\rituallen>]] .. laenge .. [[ ]] .. laenge .. [[=\rituallen\fi]])
+    end
+  end
+  tex.sprint(string.format(
+    [[\addtolength{%s}{0.5pt}\ifdim%s>%.5fcm %s=%.5fcm\fi]], laenge, laenge, max_cm, laenge, max_cm))
+end
+
+-- Setzt die Spaltendefinition \ritualcols, die Kopfzellen-Makros und die Längen \ritualnamew
+-- (Name), \ritualtechw (Technik) und \ritualwirkw (Wirkung / Anmerkung).
+--  * Name: so breit wie der längste angezeigte Name (höchstens RIT_NAME_MAX).
+--  * Wirkungsdauer (WD): erscheint, wenn mindestens ein angezeigtes Ritual eine hat; Dauer und WD sind dann
+--    je 2/3 der normalen Breite.
+--  * Reichweite: erscheint, wenn mindestens ein angezeigtes Ritual eine hat; so breit wie WD, vor der Wirkung.
+--  * Technik: erscheint, wenn mindestens ein angezeigtes Ritual eine hat; ganz hinten, so breit wie der
+--    längste Eintrag (höchstens RIT_TECHNIK_MAX).
+-- Die Wirkung bekommt jeweils die übrige Breite. Muss im Schriftkontext der Tabelle aufgerufen werden.
 function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   local rituale = data.Magie.Rituale
   local anzahl = math.min(num_rows, #rituale)
 
-  ritual_mit_wirkungsdauer = false
-  for i = 1, anzahl do
-    if nicht_leer(rituale[i][RIT_WIRKUNGSDAUER]) then
-      ritual_mit_wirkungsdauer = true
-      break
-    end
-  end
+  ritual_mit_wirkungsdauer = irgendwo_belegt(rituale, anzahl, RIT_WIRKUNGSDAUER)
+  ritual_mit_reichweite = irgendwo_belegt(rituale, anzahl, RIT_REICHWEITE)
+  ritual_mit_technik = irgendwo_belegt(rituale, anzahl, RIT_TECHNIK)
 
-  tex.sprint([[\settowidth{\ritualnamew}{\scriptsize\textbf{Ritualname}}]])
-  for i = 1, anzahl do
-    tex.sprint([[\settowidth{\rituallen}{]])
-    tex.sprint(-2, rituale[i][1])
-    tex.sprint([[}\ifdim\rituallen>\ritualnamew\ritualnamew=\rituallen\fi]])
+  spaltenbreite_messen([[\ritualnamew]], "Ritualname", rituale, anzahl, 1, RIT_NAME_MAX)
+  if ritual_mit_technik then
+    spaltenbreite_messen([[\ritualtechw]], "Technik", rituale, anzahl, RIT_TECHNIK, RIT_TECHNIK_MAX)
   end
-  -- kleine Reserve, damit der längste Name sicher nicht umbricht
-  tex.sprint(string.format(
-    [[\addtolength{\ritualnamew}{0.5pt}\ifdim\ritualnamew>%.5fcm\ritualnamew=%.5fcm\fi]],
-    RIT_NAME_MAX, RIT_NAME_MAX))
 
   -- Im Querformat ist die Box breiter; die zusätzliche Breite bekommt die Wirkung.
   local extra = (linewidth_sp - tex.sp(RIT_BREITE_HOCH .. "cm")) / tex.sp("1cm")
-  local name_wirkung = RIT_NAME_WIRKUNG + extra
+  local total = RIT_NAME_WIRKUNG + extra - RIT_UEBERSTAND  -- cm für Name + Wirkung (+ Technik)
 
-  local dauer, total, dauerspalten, wdkopf
+  local dauer = RIT_DAUER
+  local dauerspalten, wdkopf, reichspalte, reichkopf, techspalte, techkopf = "", "", "", "", "", ""
   if ritual_mit_wirkungsdauer then
     dauer = RIT_DAUER * 2 / 3
-    total = name_wirkung - (2 * dauer - RIT_DAUER)
+    total = total - (2 * dauer - RIT_DAUER) - RIT_SPALTE_PAD
     dauerspalten = [[|x{\ritualdauerw}]]
     wdkopf = [[\scriptsize\textbf{WD} &]]
-  else
-    dauer = RIT_DAUER
-    total = name_wirkung
-    dauerspalten = ""
-    wdkopf = ""
   end
-  tex.sprint(string.format([[\ritualdauerw=%.5fcm\ritualwirkw=\dimexpr %.5fcm-\ritualnamew\relax]], dauer, total))
+  local reich = RIT_DAUER * 2 / 3
+  if ritual_mit_reichweite then
+    total = total - reich - RIT_SPALTE_PAD
+    reichspalte = [[|x{\ritualreichw}]]
+    reichkopf = [[\scriptsize\textbf{Reichw.} &]]
+  end
+  tex.sprint(string.format([[\ritualdauerw=%.5fcm\ritualreichw=%.5fcm]], dauer, reich))
+
+  -- Breite der Wirkung = übrige Breite - Name (- Technik)
+  if ritual_mit_technik then
+    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualtechw-%.5fcm\relax]], total, RIT_SPALTE_PAD))
+    techspalte = [[|p{\ritualtechw}]]
+    techkopf = [[& \scriptsize\textbf{Technik}]]
+  else
+    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew\relax]], total))
+  end
+
   tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|x{\ritualdauerw}]]
-    .. dauerspalten .. [[|x{2cm}|p{\ritualwirkw}}]])
-  tex.sprint([[\def\ritualwdkopf{]] .. wdkopf .. [[}]])
+    .. dauerspalten .. [[|x{2cm}]] .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. "}")
+  tex.sprint([[\def\ritualwdkopf{]] .. wdkopf .. [[}\def\ritualreichkopf{]] .. reichkopf
+    .. [[}\def\ritualtechkopf{]] .. techkopf .. [[}]])
 end
 
 -- Gibt die Zeilen der Ritualtabelle aus (nach ritual_spalten).
 function zauberdokument.ritual_zeilen(num_rows)
+  local anzahl_spalten = 7
+  if ritual_mit_wirkungsdauer then anzahl_spalten = anzahl_spalten + 1 end
+  if ritual_mit_reichweite then anzahl_spalten = anzahl_spalten + 1 end
+  if ritual_mit_technik then anzahl_spalten = anzahl_spalten + 1 end
+
   local zeilen = {}
   for i, r in ipairs(data.Magie.Rituale) do
-    if ritual_mit_wirkungsdauer then
-      zeilen[i] = {r[1], r[2], r[3], r[4], r[5], r[RIT_WIRKUNGSDAUER], r[6], r[7]}
-    else
-      zeilen[i] = {r[1], r[2], r[3], r[4], r[5], r[6], r[7]}
-    end
+    -- Reihenfolge: Name, Proben, Dauer, [WD], Kosten, [Reichweite], Wirkung, [Technik]
+    local z = {r[1], r[2], r[3], r[4], r[5]}
+    local n = 5
+    local function add(v) n = n + 1; z[n] = v end
+    if ritual_mit_wirkungsdauer then add(r[RIT_WIRKUNGSDAUER]) end
+    add(r[6])
+    if ritual_mit_reichweite then add(r[RIT_REICHWEITE]) end
+    add(r[7])
+    if ritual_mit_technik then add(r[RIT_TECHNIK]) end
+    zeilen[i] = z
   end
-  common.inner_rows(zeilen, ritual_mit_wirkungsdauer and 8 or 7, num_rows)
+  common.inner_rows(zeilen, anzahl_spalten, num_rows)
 end
 
 return zauberdokument

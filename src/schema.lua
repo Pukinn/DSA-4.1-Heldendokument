@@ -723,10 +723,10 @@ local function merkmale(name, doc)
 end
 
 local Repraesentation = d.Matching:def({name = "Repraesentation", description = "Name einer Repräsentation."}, "Ach", "Alh", "Bor", "Dru", "Dra", "Elf", "Fee", "Geo", "Gro", "Gül", "Kob", "Kop", "Hex", "Mag", "Mud", "Nac", "Srl", "Sch")
-local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Dauer ist die Ritualdauer. Die optionale Wirkungsdauer steht hinten und wird daher benannt angegeben; die Spalte erscheint auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual eine Wirkungsdauer hat."},
+local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Dauer ist die Ritualdauer. Die optionalen Felder Wirkungsdauer, Reichweite und Technik stehen hinten und werden daher benannt angegeben; ihre Spalten erscheinen auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual einen Wert hat. Die Technik-Spalte steht ganz hinten und ist so breit wie ihr längster Eintrag, höchstens 2,5 mal so breit wie die Kosten-Spalte."},
   {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"Dauer", String, ""}, {"Kosten", String, ""},
-  {"Wirkung", String, ""}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""})
+  {"Wirkung", String, ""}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""})
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
 local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber."},
@@ -750,7 +750,7 @@ function schema.Magie.Rituale.example(printer)
   {"Kraftfokus"},
   {"Hammer des Magus", "MU", "CH", "KK", "3 AsP"},
   {"Seil des Adepten", Kosten = "1 AsP"},
-  {"Schutzkreis", Dauer = "1 Std.", Wirkungsdauer = "1 Tag"},
+  {"Schutzkreis", Dauer = "1 Std.", Wirkungsdauer = "1 Tag", Reichweite = "Berührung", Technik = "Zeichen"},
 }]])
 end
 function schema.Magie.Ritualkenntnis.example(printer)
