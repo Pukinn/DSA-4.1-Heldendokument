@@ -126,6 +126,11 @@
 \newdimen\zlprobemin
 \newdimen\zlprobemax
 \newdimen\zlprobemess
+\newdimen\zldauermin
+\newdimen\zldauermess
+\newdimen\zlkostenmin
+\newdimen\zlkostenmax
+\newdimen\zlkostenmess
 \newbox\zlbox
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer

@@ -744,12 +744,12 @@ end
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
 local ZauberWirkung = d.Multivalue:def({name = "ZauberWirkung", description = "Wirkung eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
-local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Das optionale, benannte Feld Wirkung steht hinten und wird nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten Komp und Merkmale. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
+local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Die optionalen, benannten Felder Wirkung, Dauer und Kosten stehen hinten und werden nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten ZfW und Merkmale. Dauer und Kosten sind Freitext (z.B. 2 Aktionen, 5 AsP); ihre Spalten erscheinen nur, wenn mindestens ein Zauber einen Wert hat, und werden mit dem breitesten Eintrag breiter, bevor dieser umbricht. Im Querformat steht Komp hinter Rep. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
   {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
   {"Merkmale", Merkmale, {}}, {"Repraesentation", Repraesentation, ""},
   {"Hauszauber", schema.Boolean, false}, {"Spezialisierungen", Spezialisierungen, {}},
-  {"Wirkung", ZauberWirkung, {}}, {"Probe", Probe, {}})
+  {"Wirkung", ZauberWirkung, {}}, {"Dauer", String, ""}, {"Kosten", String, ""}, {"Probe", Probe, {}})
 -- Seitenzahl ist optional: beginnt der Eintrag mit einem Namen (String), wird das Feld "Seite" übersprungen.
 -- Neue Schreibweise der Probe: steht direkt hinter dem Namen eine Tabelle, ist das die Probe
 -- und ersetzt Probe1 bis Probe3.
@@ -816,8 +816,8 @@ function schema.Magie.Zauber.example(printer)
   {187, "Nebelwand und Morgendunst", "KL", "FF", "KO", 10, "C", {"Umwelt", Elementar {"Luft", "Wasser"}}, "Mag"},
   {"Pentagramma",                    "MU", "MU", "CH", 4,  "D", {"Antimagie", "Beschwörung", Daemonisch {}, "Geisterwesen"}, "Mag"},
   -- Probe in der neuen Schreibweise: Eigenschaften und ein optionaler Zusatz in einer Tabelle direkt hinter dem Namen
-  {"Odem Arcanum",                   {"KL", "IN", "IN", "+Mod."}, 10, "C", {"Hellsicht"}, "Mag"},
-  -- Wirkung: ein String oder mehrere Strings (je eine Zeile); nur auf der Zauberliste im Querformat.
+  {"Odem Arcanum",                   {"KL", "IN", "IN", "+Mod."}, 10, "C", {"Hellsicht"}, "Mag", Dauer = "2 Aktionen", Kosten = "4 AsP"},
+  -- Wirkung (ein String oder mehrere Strings, je eine Zeile), Dauer und Kosten: nur auf der Zauberliste im Querformat.
   {"Atemnot", "MU", "KO", "KK", 9, "C", {"Eigenschaften"}, "Dru", Wirkung = {"Kehle wird zugeschnürt", "ZfP* Erschöpfung"}},
   {"Fulminictus", "KL", "KO", "KK", 7, "D", {"Schaden"}, "Mag", Wirkung = "Schaden: ZfP* TP(A)"},
 }]])

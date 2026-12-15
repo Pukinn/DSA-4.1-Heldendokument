@@ -151,8 +151,8 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
     tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualprobew+%.5fcm+2\zlbul\relax]], total, RIT_PROBE_BASIS))
   end
 
-  tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{\ritualprobew}|x{\ritualdauerw}]]
-    .. dauerspalten .. [[|x{2cm}]] .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. "}")
+  tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{\ritualprobew}|x{\ritualdauerw}|x{2cm}]]
+    .. dauerspalten .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. "}")
   tex.sprint([[\def\ritualwdkopf{]] .. wdkopf .. [[}\def\ritualreichkopf{]] .. reichkopf
     .. [[}\def\ritualtechkopf{]] .. techkopf .. [[}]])
 end
@@ -201,12 +201,11 @@ function zauberdokument.ritual_zeilen(num_rows)
     local h = ritual_hoehen_tab[i] or 1
     if belegt + h > num_rows then break end
     belegt = belegt + h
-    -- Reihenfolge: Name, Probe, Dauer, [WD], Kosten, [Reichweite], Wirkung, [Technik]
-    local z = {r[1], r, r[5]}
-    local n = 3
+    -- Reihenfolge: Name, Probe, Dauer, Kosten, [WD], [Reichweite], Wirkung, [Technik]
+    local z = {r[1], r, r[5], r[6]}
+    local n = 4
     local function add(v) n = n + 1; z[n] = v end
     if ritual_mit_wirkungsdauer then add(r[RIT_WIRKUNGSDAUER]) end
-    add(r[6])
     if ritual_mit_reichweite then add(r[RIT_REICHWEITE]) end
     add(r[7])
     if ritual_mit_technik then add(r[RIT_TECHNIK]) end
