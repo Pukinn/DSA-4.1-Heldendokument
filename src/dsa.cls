@@ -109,6 +109,7 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \newlength\dsaOldParindent
+\newlength\dsaOldTextheight
 \newsavebox\dsadeckbox
 \newsavebox\dsadeckkopf
 \newlength\dsadeckhoehe
@@ -160,6 +161,7 @@
     % von Hand umstellen. Die Zuweisungen sind lokal zur Umgebung und gelten am Ende wieder
     % automatisch im Hochformat. Die Ränder bleiben identisch zum Hochformat.
     \clearpage
+    \setlength{\dsaOldTextheight}{\textheight}%
     \setlength{\paperwidth}{297mm}%
     \setlength{\paperheight}{210mm}%
     \setlength{\pagewidth}{\paperwidth}%
@@ -195,6 +197,14 @@
   \setlength{\parindent}{\dsaOldParindent}
   \ifdsaquerseite
     \clearpage
+    % Beim Ausgeben der Querseite setzt LaTeX die Spaltenhöhe der Folgeseite global auf die
+    % Querformat-Werte. Ohne diese Korrektur wäre die erste Hochformatseite danach um die
+    % abgezogenen 87 mm zu kurz, und Inhalte würden zu früh auf die nächste Seite rutschen.
+    \makeatletter
+    \global\@colht\dsaOldTextheight
+    \global\@colroom\dsaOldTextheight
+    \global\vsize\dsaOldTextheight
+    \makeatother
     \dsaquerseitefalse
   \fi
 }
