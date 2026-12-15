@@ -129,11 +129,30 @@ local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag si
 -- und höchstens 150 % davon, Kosten mindestens so breit wie "XX AsP" und höchstens wie "XX AsP / XX Aktionen";
 -- dazwischen richtet sich die Breite nach dem breitesten Eintrag, danach bricht der Text um.
 -- Außerdem steht Komp im Querformat hinter Rep.
+-- Dahinter folgen die optionalen Spalten "WD" (Wirkungsdauer) und "Reichw." (Reichweite) mit denselben Regeln;
+-- sie sind mindestens so breit wie der Text "Reichw." der Überschrift und höchstens so breit wie Dauer maximal.
 local DAUER_MAX_FAKTOR = 1.5
 local SPALTE_RESERVE = 0.5 -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 local mit_wirkung = false
-local mit_dauer = false
-local mit_kosten = false
+
+local cm = tex.sp("1cm")
+
+-- Optionale Zusatzspalten des Querformats in der Reihenfolge von links nach rechts.
+-- min/max liefern die Grenzen der Breite in cm (nach messen()); aktiv und breite setzt spalten().
+local ZUSATZ = {
+  {feld = "Dauer", kopf = "Dauer", mess = "zldauermess",
+    min = function() return tex.dimen.zldauermin / cm end,
+    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
+  {feld = "Kosten", kopf = "Kosten", mess = "zlkostenmess",
+    min = function() return tex.dimen.zlkostenmin / cm end,
+    max = function() return tex.dimen.zlkostenmax / cm end},
+  {feld = "Wirkungsdauer", kopf = "WD", mess = "zlwdmess",
+    min = function() return (tex.dimen.zlwdmin + SPALTE_RESERVE * 65536) / cm end,
+    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
+  {feld = "Reichweite", kopf = "Reichw.", mess = "zlreichmess",
+    min = function() return (tex.dimen.zlwdmin + SPALTE_RESERVE * 65536) / cm end,
+    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
+}
 
 local function irgendwo_belegt(feld)
   for _, z in ipairs(data.Magie.Zauber) do
@@ -194,13 +213,15 @@ function zauberliste.messen()
   tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\zlprobemess=0pt \zlmess=0pt ]])
   tex.sprint([[\settowidth{\zldauermin}{XX Aktionen}\settowidth{\zlkostenmin}{XX AsP}]])
   tex.sprint([[\settowidth{\zlkostenmax}{XX AsP / XX Aktionen}\zldauermess=0pt \zlkostenmess=0pt ]])
+  tex.sprint([[\settowidth{\zlwdmin}{\scriptsize\dsaSH{}Reichw.}\zlwdmess=0pt \zlreichmess=0pt ]])
   for _, z in ipairs(data.Magie.Zauber) do
     if ist_quer() then
-      for _, f in ipairs({{z.Dauer, [[\zldauermess]]}, {z.Kosten, [[\zlkostenmess]]}}) do
-        if f[1] ~= "" then
+      for _, sp in ipairs(ZUSATZ) do
+        local wert = z[sp.feld]
+        if wert ~= nil and wert ~= "" then
           tex.sprint([[\settowidth{\zlmesstmp}{]])
-          tex.sprint(-2, f[1])
-          tex.sprint([[}\ifdim\zlmesstmp>]] .. f[2] .. [[ ]] .. f[2] .. [[=\zlmesstmp\fi]])
+          tex.sprint(-2, wert)
+          tex.sprint([[}\ifdim\zlmesstmp>\]] .. sp.mess .. [[ \]] .. sp.mess .. [[=\zlmesstmp\fi]])
         end
       end
     end
@@ -230,7 +251,6 @@ end
 function zauberliste.spalten(linewidth_sp)
   mit_seite = irgendwo_seite()
   mit_wirkung = ist_quer()
-  local cm = tex.sp("1cm")
   local extra = (linewidth_sp - tex.sp(BREITE_HOCH .. "cm")) / cm
   local name = NAME_HOCH + extra / 2
   local merkmale = MERKMALE_HOCH + extra / 2 - UEBERSTAND
@@ -247,9 +267,11 @@ function zauberliste.spalten(linewidth_sp)
   local probe = math.max(probe_min, math.min(probe_max, probe_gemessen))
   local mehr = probe - probe_alt
 
-  local wirkung, dauer, kosten = 0, 0, 0
-  mit_dauer = mit_wirkung and irgendwo_belegt("Dauer")
-  mit_kosten = mit_wirkung and irgendwo_belegt("Kosten")
+  local wirkung = 0
+  for _, sp in ipairs(ZUSATZ) do
+    sp.aktiv = mit_wirkung and irgendwo_belegt(sp.feld)
+    sp.breite = 0
+  end
   local spec
   if mit_wirkung then
     local gesamt = name + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD - mehr
@@ -258,19 +280,14 @@ function zauberliste.spalten(linewidth_sp)
     name = neu
     merkmale = merkmale * MERKMALE_ANTEIL_QUER
     local zusatz = ""
-    if mit_dauer then
-      local dauer_min = tex.dimen.zldauermin / cm
-      dauer = math.max(dauer_min, math.min(dauer_min * DAUER_MAX_FAKTOR,
-        (tex.dimen.zldauermess + SPALTE_RESERVE * 65536) / cm))
-      gesamt = gesamt - dauer - WIRKUNG_PAD
-      zusatz = zusatz .. string.format([[x{%.5fcm}|]], dauer)
-    end
-    if mit_kosten then
-      local kosten_min = tex.dimen.zlkostenmin / cm
-      kosten = math.max(kosten_min, math.min(tex.dimen.zlkostenmax / cm,
-        (tex.dimen.zlkostenmess + SPALTE_RESERVE * 65536) / cm))
-      gesamt = gesamt - kosten - WIRKUNG_PAD
-      zusatz = zusatz .. string.format([[x{%.5fcm}|]], kosten)
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then
+        local gemessen_sp = (tex.dimen[sp.mess] + SPALTE_RESERVE * 65536) / cm
+        local sp_min = sp.min()
+        sp.breite = math.max(sp_min, math.min(math.max(sp_min, sp.max()), gemessen_sp))
+        gesamt = gesamt - sp.breite - WIRKUNG_PAD
+        zusatz = zusatz .. string.format([[x{%.5fcm}|]], sp.breite)
+      end
     end
     wirkung = math.max(gesamt - neu, 1)
     spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|p{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.55cm}]],
@@ -280,7 +297,7 @@ function zauberliste.spalten(linewidth_sp)
     spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.55cm}]],
       seitenspalte, name, probe, merkmale)
   end
-  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, dauer = dauer, kosten = kosten}
+  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale}
   tex.sprint([[\gdef\zlcols{]] .. spec .. "}")
 end
 
@@ -294,8 +311,9 @@ function zauberliste.kopf()
     spalten[#spalten + 1] = v
   end
   if mit_wirkung then
-    if mit_dauer then spalten[#spalten + 1] = "Dauer" end
-    if mit_kosten then spalten[#spalten + 1] = "Kosten" end
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then spalten[#spalten + 1] = sp.kopf end
+    end
     spalten[#spalten + 1] = "Wirkung"
     for _, v in ipairs({"Merkmale", "Rep", "Komp", "Lern"}) do
       spalten[#spalten + 1] = v
@@ -392,8 +410,9 @@ function zauberliste.hoehen()
     messen(i, breiten.merkmale, false, function() zelle_merkmale(z) end)
     if mit_wirkung then
       messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
-      if mit_dauer then messen(i, breiten.dauer, true, function() tex.sprint(-2, z.Dauer) end) end
-      if mit_kosten then messen(i, breiten.kosten, true, function() tex.sprint(-2, z.Kosten) end) end
+      for _, sp in ipairs(ZUSATZ) do
+        if sp.aktiv then messen(i, sp.breite, true, function() tex.sprint(-2, z[sp.feld]) end) end
+      end
     end
   end
 end
@@ -436,7 +455,11 @@ function zauberliste.weiter(seite)
 end
 
 local function leere_zeile()
-  for j=1,6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0) + (mit_dauer and 1 or 0) + (mit_kosten and 1 or 0) do
+  local n = 6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0)
+  for _, sp in ipairs(ZUSATZ) do
+    if sp.aktiv then n = n + 1 end
+  end
+  for j = 1, n do
     tex.sprint("&")
   end
 end
@@ -453,13 +476,11 @@ local function zauberzeile(z)
   tex.sprint(-2, z.ZfW)
   tex.sprint("&")
   if mit_wirkung then
-    if mit_dauer then
-      tex.sprint(-2, z.Dauer)
-      tex.sprint("&")
-    end
-    if mit_kosten then
-      tex.sprint(-2, z.Kosten)
-      tex.sprint("&")
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then
+        tex.sprint(-2, z[sp.feld])
+        tex.sprint("&")
+      end
     end
     zelle_wirkung(z)
     tex.sprint("&")
