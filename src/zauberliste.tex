@@ -7,11 +7,14 @@
         \vspace{-8pt}
 
         \begin{dsaSheetBox}
-            \directlua{zauberliste.spalten(\number\linewidth)}%
-            \ifdsaquer\else\hspace{6pt}\fi\directlua{
+            \directlua{zauberliste.extra(\number\linewidth)}%
+            % 6pt Einzug, damit die Werte mit den Beschriftungen darunter fluchten (im Querformat links und rechts)
+            \ifdsaquer\hspace*{6pt}\begingroup\addtolength{\linewidth}{-12pt}\else\hspace{6pt}\fi
+            \directlua{
                 common.value_line:render({"MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK"},
                     zauberliste.quer() and "fill" or "16pt")
             }
+            \ifdsaquer\endgroup\fi
             \renewcommand{\arraystretch}{1.25}
             \bfseries\large\mansontt
             \begin{tabular}{p{4cm}p{\dimexpr 13.7cm+\zlextra\relax}} \hline
@@ -32,6 +35,9 @@
         \setlength{\tabcolsep}{2pt}
         \normalfont\fontsize{8}{12}\selectfont
         \begin{dsaSheetBox}
+            % Breiten im Schriftkontext der Tabelle bestimmen (messen braucht die Schrift der Zellen)
+            \directlua{zauberliste.messen()}%
+            \directlua{zauberliste.spalten(\number\linewidth)}%
             % nicematrix expandiert Makros im Spaltenpräambel nicht, daher \zlcols vorher expandieren
             \begingroup
             \expandafter\NiceTabular\expandafter{\zlcols}

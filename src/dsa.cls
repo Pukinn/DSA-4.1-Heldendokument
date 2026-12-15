@@ -119,6 +119,8 @@
 \newlength\zlnamew
 \newlength\zlmerkw
 \newlength\zlwirkw
+\newdimen\zlmess
+\newdimen\zlmesstmp
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer
 \newif\ifdsaquerseite

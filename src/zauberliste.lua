@@ -111,23 +111,79 @@ local function irgendwo_seite()
 end
 
 -- Im Querformat gibt es zusätzlich die Spalte "Wirkung" zwischen Komp und Merkmale.
--- Name und Merkmale werden dafür auf diese Anteile ihrer sonstigen Breite verkleinert;
--- die Wirkung bekommt die übrige Breite.
-local NAME_ANTEIL_QUER = 0.5
+-- Merkmale wird dort auf einen Anteil seiner sonstigen Breite verkleinert. Der Name bekommt die Breite
+-- des breitesten Namens, mindestens NAME_MIN_QUER und höchstens NAME_MAX_QUER der Breite, die er sonst
+-- hätte (größere Namen brechen um). Die Wirkung bekommt die übrige Breite.
+local NAME_BASIS_QUER = 0.5
+local NAME_MIN_QUER = 0.6 * NAME_BASIS_QUER
+local NAME_MAX_QUER = 1.2 * NAME_BASIS_QUER
 local MERKMALE_ANTEIL_QUER = 0.4
 local WIRKUNG_PAD = 0.1552 -- cm, Platzbedarf der Spalte neben ihrer Breite (2 x tabcolsep + Trennlinie)
+local NAME_RESERVE = 0.5   -- pt, kleine Reserve, damit der längste Name sicher nicht umbricht
 local mit_wirkung = false
 
--- Setzt die Längen \zlextra (Mehrbreite gegenüber dem Hochformat), \zlnamew, \zlmerkw und
--- \zlwirkw sowie die Spaltendefinition \zlcols.
--- Die Mehrbreite im Querformat geht je zur Hälfte an die Spalten Name und Merkmale.
+-- Setzt die Länge \zlextra (Mehrbreite gegenüber dem Hochformat).
+function zauberliste.extra(linewidth_sp)
+  tex.sprint(string.format([[\global\zlextra=%dsp]], linewidth_sp - tex.sp(BREITE_HOCH .. "cm")))
+end
+
+-- Zerlegt Name und Spezialisierungen eines Zaubers in die Textstücke, die jeweils in einer Zeile stehen
+-- (Umbrüche durch leere Tabellen in den Spezialisierungen trennen die Stücke).
+local function name_zeilen(z)
+  local zeilen = {z.Name}
+  local spez = z.Spezialisierungen
+  if #spez > 0 then
+    local j = 1
+    if type(spez[j]) == "table" then
+      zeilen[#zeilen + 1] = ""
+      j = j + 1
+    else
+      zeilen[#zeilen] = zeilen[#zeilen] .. " "
+    end
+    zeilen[#zeilen] = zeilen[#zeilen] .. "("
+    local first = true
+    while j <= #spez do
+      if first then first = false else zeilen[#zeilen] = zeilen[#zeilen] .. ", " end
+      while type(spez[j]) == "table" do
+        zeilen[#zeilen + 1] = ""
+        j = j + 1
+      end
+      if j > #spez then break end
+      zeilen[#zeilen] = zeilen[#zeilen] .. tostring(spez[j])
+      j = j + 1
+    end
+    zeilen[#zeilen] = zeilen[#zeilen] .. ")"
+  end
+  return zeilen
+end
+
+-- Misst die Breite des breitesten Namens (inklusive Spezialisierungen und Hauszauber-Symbol) in der Schrift
+-- der Tabelle und legt sie in \zlmess ab. Nur im Querformat nötig. Muss im Schriftkontext der Tabelle
+-- aufgerufen werden; das Ergebnis steht erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
+function zauberliste.messen()
+  if not ist_quer() then return end
+  tex.sprint([[\zlmess=0pt ]])
+  for _, z in ipairs(data.Magie.Zauber) do
+    local zeilen = name_zeilen(z)
+    for i, zeile in ipairs(zeilen) do
+      tex.sprint([[\settowidth{\zlmesstmp}{]])
+      tex.sprint(-2, zeile)
+      if i == #zeilen and z.Hauszauber then
+        tex.sprint([[ \faHome]])
+      end
+      tex.sprint([[}\ifdim\zlmesstmp>\zlmess \zlmess=\zlmesstmp\fi]])
+    end
+  end
+end
+
+-- Setzt die Längen \zlnamew, \zlmerkw und \zlwirkw sowie die Spaltendefinition \zlcols.
 -- Entfällt die Spalte "Seite", bekommt der Name ihre Breite.
 -- Im Querformat werden Name und Merkmale verkleinert und die frei werdende Breite geht an die Wirkung.
+-- Muss nach zauberliste.messen() aufgerufen werden.
 function zauberliste.spalten(linewidth_sp)
   mit_seite = irgendwo_seite()
   mit_wirkung = ist_quer()
-  local extra_sp = linewidth_sp - tex.sp(BREITE_HOCH .. "cm")
-  local extra = extra_sp / tex.sp("1cm")
+  local extra = (linewidth_sp - tex.sp(BREITE_HOCH .. "cm")) / tex.sp("1cm")
   local name = NAME_HOCH + extra / 2
   local merkmale = MERKMALE_HOCH + extra / 2 - UEBERSTAND
   local seitenspalte = [[y{]] .. SEITE_BREITE .. [[cm}|]]
@@ -138,15 +194,18 @@ function zauberliste.spalten(linewidth_sp)
   local wirkungsspalte = ""
   local wirkung = 0
   if mit_wirkung then
-    wirkung = name * (1 - NAME_ANTEIL_QUER) + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD
-    name = name * NAME_ANTEIL_QUER
+    local gesamt = name + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD
+    local gemessen = (tex.dimen.zlmess + NAME_RESERVE * 65536) / tex.sp("1cm")
+    local neu = math.max(name * NAME_MIN_QUER, math.min(name * NAME_MAX_QUER, gemessen))
+    wirkung = gesamt - neu
+    name = neu
     merkmale = merkmale * MERKMALE_ANTEIL_QUER
     wirkungsspalte = [[p{\zlwirkw}|]]
   end
-  tex.sprint(string.format([[\global\zlextra=%dsp\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm\global\zlwirkw=%.5fcm]],
-    extra_sp, name, merkmale, wirkung))
+  tex.sprint(string.format([[\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm\global\zlwirkw=%.5fcm]],
+    name, merkmale, wirkung))
   tex.sprint([[\gdef\zlcols{]] .. seitenspalte
-    .. [[p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|y{0.65cm}|x{0.6cm}|]] .. wirkungsspalte
+    .. [[p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|x{0.65cm}|x{0.6cm}|]] .. wirkungsspalte
     .. [[p{\zlmerkw}|x{0.8cm}|x{0.55cm}}]])
 end
 
