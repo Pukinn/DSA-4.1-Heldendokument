@@ -498,6 +498,42 @@ function common.render_gewicht(v)
   tex.sprint(-2, common.format_gewicht(v))
 end
 
+-- Gibt eine Gesamtsumme in Stein mit höchstens einer Nachkommastelle (ab 1 Stein) mit Komma aus.
+-- Kleinere Summen werden wie einzelne Gewichte genauer angegeben. Nachkommanullen entfallen.
+function common.format_summe(v)
+  local a = math.abs(v)
+  local decimals = a < 0.1 and 3 or a < 1 and 2 or 1
+  local factor = 10 ^ decimals
+  local rounded = (v < 0 and -math.floor(-v * factor + 0.5) or math.floor(v * factor + 0.5)) / factor
+  local s = string.format("%." .. decimals .. "f", rounded)
+  if decimals > 0 then
+    s = s:gsub("0+$", ""):gsub("%.$", "")
+  end
+  return (s:gsub("%.", ","))
+end
+
+-- Summenzeile am Ende der Ausrüstungstabelle (Spalten: Name, Gewicht, Wo getragen): "Gesamt:" steht
+-- rechtsbündig in der Namensspalte, die Summe in Stein direkt dahinter und darf in die Spalte
+-- "Wo getragen" ragen. In der Zeile gibt es keine senkrechten Linien. `num_rows` ist die Zahl der
+-- Tabellenzeilen davor; ohne Zeilen entfällt der Zeilenumbruch.
+function common.ausruestung_summe(num_rows)
+  local summe = 0
+  for _, gegenstand in ipairs(data.Ausruestung) do
+    local gewicht = gegenstand.Gewicht
+    if type(gewicht) == "number" then
+      summe = summe + gewicht
+    end
+  end
+  if num_rows == nil or num_rows > 0 then
+    tex.sprint([[\\ \hline]])
+  end
+  -- eine einzige Zelle über alle drei Spalten, damit keine senkrechten Linien übrig bleiben; die Box
+  -- hat die Breite der Namensspalte (5,5 cm), der Abstand danach gleicht Spaltenrand und Linie aus
+  tex.sprint([[\multicolumn{3}{l}{\makebox[5.5cm][r]{Gesamt:\hspace{5pt}}\hspace{\dimexpr2\tabcolsep+\arrayrulewidth\relax}]])
+  tex.sprint(-2, common.format_summe(summe) .. " Stein")
+  tex.sprint("}")
+end
+
 function common.merkmalliste(input, zauber)
   local first = true
   local ret = ""
