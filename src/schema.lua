@@ -730,11 +730,13 @@ local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Dauer ist 
   {"Wirkung", String, ""}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""})
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
-local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
+local ZauberWirkung = d.Multivalue:def({name = "ZauberWirkung", description = "Wirkung eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
+local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Das optionale, benannte Feld Wirkung steht hinten und wird nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten Komp und Merkmale. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
   {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig}, {"Probe2", BasisEig},
   {"Probe3", BasisEig}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
   {"Merkmale", Merkmale, {}}, {"Repraesentation", Repraesentation, ""},
-  {"Hauszauber", schema.Boolean, false}, {"Spezialisierungen", Spezialisierungen, {}})
+  {"Hauszauber", schema.Boolean, false}, {"Spezialisierungen", Spezialisierungen, {}},
+  {"Wirkung", ZauberWirkung, {}})
 -- Seitenzahl ist optional: beginnt der Eintrag mit einem Namen (String), wird das Feld "Seite" übersprungen.
 function Zauber:unnamed_to_named_for(value)
   if type(value[1]) == "string" then
@@ -784,6 +786,9 @@ function schema.Magie.Zauber.example(printer)
   {41,  "Beherrschung brechen",      "KL", "IN", "CH", 10, "D", {"Antimagie", "Herrschaft"}, "Mag", Spezialisierungen={"Erzwingen"}},
   {187, "Nebelwand und Morgendunst", "KL", "FF", "KO", 10, "C", {"Umwelt", Elementar {"Luft", "Wasser"}}, "Mag"},
   {"Pentagramma",                    "MU", "MU", "CH", 4,  "D", {"Antimagie", "Beschwörung", Daemonisch {}, "Geisterwesen"}, "Mag"},
+  -- Wirkung: ein String oder mehrere Strings (je eine Zeile); nur auf der Zauberliste im Querformat.
+  {"Atemnot", "MU", "KO", "KK", 9, "C", {"Eigenschaften"}, "Dru", Wirkung = {"Kehle wird zugeschnürt", "ZfP* Erschöpfung"}},
+  {"Fulminictus", "KL", "KO", "KK", 7, "D", {"Schaden"}, "Mag", Wirkung = "Schaden: ZfP* TP(A)"},
 }]])
 end
 
