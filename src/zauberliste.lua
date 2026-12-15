@@ -110,12 +110,13 @@ local function irgendwo_seite()
   return false
 end
 
--- Im Querformat gibt es zusätzlich die Spalte "Wirkung" zwischen Komp und Merkmale.
--- Merkmale wird dort auf einen Anteil seiner sonstigen Breite verkleinert. Der Name bekommt die Breite
+-- Im Querformat gibt es zusätzlich die Spalte "Wirkung" vor Merkmale.
+-- Merkmale richtet sich dort nach dem breitesten Eintrag, mindestens so breit wie die Überschrift und höchstens
+-- ein Anteil (MERKMALE_ANTEIL_QUER) seiner sonstigen Breite. Der Name bekommt die Breite
 -- des breitesten Namens, mindestens NAME_MIN_QUER und höchstens NAME_MAX_QUER der Breite, die er sonst
 -- hätte (größere Namen brechen um). Die Wirkung bekommt die übrige Breite.
 local NAME_BASIS_QUER = 0.5
-local NAME_MIN_QUER = 0.6 * NAME_BASIS_QUER
+local NAME_MIN_QUER = 0.6 * 0.6 * NAME_BASIS_QUER
 local NAME_MAX_QUER = 1.2 * NAME_BASIS_QUER
 local MERKMALE_ANTEIL_QUER = 0.4
 local WIRKUNG_PAD = 0.1552 -- cm, Platzbedarf der Spalte neben ihrer Breite (2 x tabcolsep + Trennlinie)
@@ -131,9 +132,24 @@ local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag si
 -- Außerdem steht Komp im Querformat hinter Rep.
 -- Dahinter folgen die optionalen Spalten "WD" (Wirkungsdauer) und "Reichw." (Reichweite) mit denselben Regeln;
 -- sie sind mindestens so breit wie der Text "Reichw." der Überschrift und höchstens so breit wie Dauer maximal.
+-- Danach folgt "Ziel": mindestens so breit wie die Überschrift, höchstens 130 % von "(Einzelobjekt)".
+-- Hinter der Wirkung steht die optionale Spalte "Modifikationen / Varianten" (Zeilen wie bei der Wirkung):
+-- mindestens so breit wie "Modifikationen /" der Überschrift, höchstens 120 % von
+-- "KL bei Vertraute/Reit/Haustiere +3 - +5".
+local ZIEL_MAX_FAKTOR = 1.3
+local MOD_MAX_FAKTOR = 1.2
+local MOD_KOPF = {raw = [[\raggedright\arraybackslash Modifikationen~/ \mbox{Varianten}]]} -- Umbruch nur hinter dem "/", "Varianten" nicht getrennt
+local WIRKUNG_MIN = 3 -- cm; reicht der Platz nicht, werden zuerst Modifikationen, dann Merkmale schmaler
 local DAUER_MAX_FAKTOR = 1.5
 local SPALTE_RESERVE = 0.5 -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 local mit_wirkung = false
+local mit_mod = false
+local function mod_belegt()
+  for _, z in ipairs(data.Magie.Zauber) do
+    if #z.Modifikationen > 0 then return true end
+  end
+  return false
+end
 
 local cm = tex.sp("1cm")
 
@@ -152,6 +168,9 @@ local ZUSATZ = {
   {feld = "Reichweite", kopf = "Reichw.", mess = "zlreichmess",
     min = function() return (tex.dimen.zlwdmin + SPALTE_RESERVE * 65536) / cm end,
     max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
+  {feld = "Ziel", kopf = "Ziel", mess = "zlzielmess",
+    min = function() return (tex.dimen.zlzielmin + SPALTE_RESERVE * 65536) / cm end,
+    max = function() return tex.dimen.zlzielmax / cm * ZIEL_MAX_FAKTOR end},
 }
 
 local function irgendwo_belegt(feld)
@@ -202,6 +221,8 @@ local function name_zeilen(z)
   return zeilen
 end
 
+local zelle_merkmale, zelle_modifikationen -- siehe unten
+
 -- Misst in der Schrift der Tabelle die Breite des breitesten Namens (inklusive Spezialisierungen und
 -- Hauszauber-Symbol, nur im Querformat) in \zlmess, die des breitesten Probe-Eintrags in \zlprobemess sowie
 -- die Referenzbreiten der Probe "XX•XX•XX" (\zlprobemin) und "XX•XX•XX +Mod." (\zlprobemax) und die Breite
@@ -214,6 +235,10 @@ function zauberliste.messen()
   tex.sprint([[\settowidth{\zldauermin}{XX Aktionen}\settowidth{\zlkostenmin}{XX AsP}]])
   tex.sprint([[\settowidth{\zlkostenmax}{XX AsP / XX Aktionen}\zldauermess=0pt \zlkostenmess=0pt ]])
   tex.sprint([[\settowidth{\zlwdmin}{\scriptsize\dsaSH{}Reichw.}\zlwdmess=0pt \zlreichmess=0pt ]])
+  tex.sprint([[\settowidth{\zlzielmin}{\scriptsize\dsaSH{}Ziel}\settowidth{\zlzielmax}{(Einzelobjekt)}\zlzielmess=0pt ]])
+  tex.sprint([[\settowidth{\zlmodmin}{\scriptsize\dsaSH{}Modifikationen~/}]])
+  tex.sprint([[\settowidth{\zlmodmax}{KL bei Vertraute/Reit/Haustiere +3 - +5}\zlmodmess=0pt ]])
+  tex.sprint([[\settowidth{\zlmerkmin}{\scriptsize\dsaSH{}Merkmale}\zlmerkmess=0pt ]])
   for _, z in ipairs(data.Magie.Zauber) do
     if ist_quer() then
       for _, sp in ipairs(ZUSATZ) do
@@ -224,6 +249,16 @@ function zauberliste.messen()
           tex.sprint([[}\ifdim\zlmesstmp>\]] .. sp.mess .. [[ \]] .. sp.mess .. [[=\zlmesstmp\fi]])
         end
       end
+    end
+    if ist_quer() then
+      for _, zeile in ipairs(z.Modifikationen) do
+        tex.sprint([[\settowidth{\zlmesstmp}{]])
+        tex.sprint(-2, zeile)
+        tex.sprint([[}\ifdim\zlmesstmp>\zlmodmess \zlmodmess=\zlmesstmp\fi]])
+      end
+      tex.sprint([[\settowidth{\zlmesstmp}{]])
+      zelle_merkmale(z)
+      tex.sprint([[}\ifdim\zlmesstmp>\zlmerkmess \zlmerkmess=\zlmesstmp\fi]])
     end
     tex.sprint([[\settowidth{\zlmesstmp}{]])
     common.probe_zelle(z)
@@ -268,17 +303,25 @@ function zauberliste.spalten(linewidth_sp)
   local mehr = probe - probe_alt
 
   local wirkung = 0
+  local modbreite = 0
+  mit_mod = false
   for _, sp in ipairs(ZUSATZ) do
     sp.aktiv = mit_wirkung and irgendwo_belegt(sp.feld)
     sp.breite = 0
   end
   local spec
   if mit_wirkung then
-    local gesamt = name + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD - mehr
+    -- Breite, die Name und Merkmale sonst zusammen hätten, plus die der Wirkung, abzüglich der Spalten,
+    -- die tatsächlich belegt werden; der Rest ist die Wirkung
+    local gesamt = name + merkmale - WIRKUNG_PAD - mehr
     local gemessen = (tex.dimen.zlmess + NAME_RESERVE * 65536) / cm
     local neu = math.max(name * NAME_MIN_QUER, math.min(name * NAME_MAX_QUER, gemessen))
     name = neu
-    merkmale = merkmale * MERKMALE_ANTEIL_QUER
+    local merk_max = merkmale * MERKMALE_ANTEIL_QUER
+    local merk_min = (tex.dimen.zlmerkmin + SPALTE_RESERVE * 65536) / cm
+    local merk_neu = math.max(merk_min, math.min(merk_max, (tex.dimen.zlmerkmess + SPALTE_RESERVE * 65536) / cm))
+    merkmale = merk_neu
+    gesamt = gesamt - neu - merk_neu
     local zusatz = ""
     for _, sp in ipairs(ZUSATZ) do
       if sp.aktiv then
@@ -289,15 +332,39 @@ function zauberliste.spalten(linewidth_sp)
         zusatz = zusatz .. string.format([[x{%.5fcm}|]], sp.breite)
       end
     end
-    wirkung = math.max(gesamt - neu, 1)
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|p{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.55cm}]],
-      seitenspalte, name, probe, zusatz, wirkung, merkmale)
+    wirkung = math.max(gesamt, 1)
+    local modspalte = ""
+    mit_mod = mod_belegt()
+    modbreite = 0
+    if mit_mod then
+      local mod_min = (tex.dimen.zlmodmin + SPALTE_RESERVE * 65536) / cm
+      local mod_max = math.max(mod_min, tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR)
+      modbreite = math.max(mod_min, math.min(mod_max, (tex.dimen.zlmodmess + SPALTE_RESERVE * 65536) / cm))
+      -- zu wenig Platz für die Wirkung: erst Modifikationen, dann Merkmale bis zur Überschriftenbreite verkleinern
+      local rest = gesamt - modbreite - WIRKUNG_PAD
+      if rest < WIRKUNG_MIN then
+        local abzug = math.min(WIRKUNG_MIN - rest, modbreite - mod_min)
+        modbreite = modbreite - abzug
+        rest = rest + abzug
+      end
+      wirkung = math.max(rest, 1)
+      modspalte = string.format([[p{%.5fcm}|]], modbreite)
+    end
+    if wirkung < WIRKUNG_MIN then
+      local abzug = math.min(WIRKUNG_MIN - wirkung, merkmale - merk_min)
+      if abzug > 0 then
+        merkmale = merkmale - abzug
+        wirkung = wirkung + abzug
+      end
+    end
+    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|%sp{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.55cm}]],
+      seitenspalte, name, probe, zusatz, wirkung, modspalte, merkmale)
   else
     name = name - mehr
     spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.55cm}]],
       seitenspalte, name, probe, merkmale)
   end
-  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale}
+  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite}
   tex.sprint([[\gdef\zlcols{]] .. spec .. "}")
 end
 
@@ -315,6 +382,7 @@ function zauberliste.kopf()
       if sp.aktiv then spalten[#spalten + 1] = sp.kopf end
     end
     spalten[#spalten + 1] = "Wirkung"
+    if mit_mod then spalten[#spalten + 1] = MOD_KOPF end
     for _, v in ipairs({"Merkmale", "Rep", "Komp", "Lern"}) do
       spalten[#spalten + 1] = v
     end
@@ -356,6 +424,16 @@ local function zelle_name(z)
   end
 end
 
+function zelle_modifikationen(z)
+  -- jeder Eintrag der Modifikationen ist eine eigene Zeile
+  for j, zeile in ipairs(z.Modifikationen) do
+    if j > 1 then
+      tex.sprint([[\newline]])
+    end
+    tex.sprint(-2, zeile)
+  end
+end
+
 local function zelle_wirkung(z)
   -- jeder Eintrag der Wirkung ist eine eigene Zeile
   for j, zeile in ipairs(z.Wirkung) do
@@ -366,7 +444,7 @@ local function zelle_wirkung(z)
   end
 end
 
-local function zelle_merkmale(z)
+function zelle_merkmale(z)
   local first = true
   for j, m in ipairs(z.Merkmale) do
     if first then
@@ -410,6 +488,7 @@ function zauberliste.hoehen()
     messen(i, breiten.merkmale, false, function() zelle_merkmale(z) end)
     if mit_wirkung then
       messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
+      if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end) end
       for _, sp in ipairs(ZUSATZ) do
         if sp.aktiv then messen(i, sp.breite, true, function() tex.sprint(-2, z[sp.feld]) end) end
       end
@@ -455,7 +534,7 @@ function zauberliste.weiter(seite)
 end
 
 local function leere_zeile()
-  local n = 6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0)
+  local n = 6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0) + (mit_mod and 1 or 0)
   for _, sp in ipairs(ZUSATZ) do
     if sp.aktiv then n = n + 1 end
   end
@@ -484,6 +563,10 @@ local function zauberzeile(z)
     end
     zelle_wirkung(z)
     tex.sprint("&")
+    if mit_mod then
+      zelle_modifikationen(z)
+      tex.sprint("&")
+    end
     zelle_merkmale(z)
     tex.sprint("&")
     tex.sprint(-2, z.Repraesentation)

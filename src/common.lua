@@ -91,15 +91,23 @@ function common.header_row(height, font, ...)
       tex.sprint("&")
     end
 
-    if type(v) == "table" then
+    local raw = type(v) == "table" and v.raw
+    if raw then
+      -- Eintrag {raw = "<TeX-Code>"}: wird unverändert gesetzt
+      content = v.raw
+    elseif type(v) == "table" then
       tex.sprint(string.format([[\multicolumn{%s}{%s}{]], v[1], v[2]))
       content = v[3]
     else
       content = v
     end
     tex.sprint("\\" .. font .. "{}")
-    tex.sprint(-2, content)
-    if type(v) == "table" then
+    if raw then
+      tex.sprint(content)
+    else
+      tex.sprint(-2, content)
+    end
+    if type(v) == "table" and not raw then
       tex.sprint("}")
     end
   end

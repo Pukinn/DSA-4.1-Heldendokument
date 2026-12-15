@@ -744,12 +744,13 @@ end
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
 local ZauberWirkung = d.Multivalue:def({name = "ZauberWirkung", description = "Wirkung eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
-local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Die optionalen, benannten Felder Wirkung, Dauer, Kosten, Wirkungsdauer und Reichweite stehen hinten und werden nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten ZfW und Merkmale. Dauer, Kosten, Wirkungsdauer (Spalte WD) und Reichweite (Spalte Reichw.) sind Freitext (z.B. 2 Aktionen, 5 AsP); ihre Spalten erscheinen nur, wenn mindestens ein Zauber einen Wert hat, und werden mit dem breitesten Eintrag breiter, bevor dieser umbricht. Im Querformat steht Komp hinter Rep. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
+local ZauberModifikationen = d.Multivalue:def({name = "ZauberModifikationen", description = "Modifikationen und Varianten eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
+local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Die optionalen, benannten Felder Wirkung, Dauer, Kosten, Wirkungsdauer, Reichweite, Ziel und Modifikationen stehen hinten und werden nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten ZfW und Merkmale. Dauer, Kosten, Wirkungsdauer (Spalte WD) Reichweite (Spalte Reichw.) und Ziel sind Freitext (z.B. 2 Aktionen, 5 AsP). Modifikationen (Spalte Modifikationen / Varianten) steht hinter der Wirkung und ist wie diese ein String oder eine Liste von Strings, je eine Zeile. Die Spalten erscheinen nur, wenn mindestens ein Zauber einen Wert hat, und werden mit dem breitesten Eintrag breiter, bevor dieser umbricht. Im Querformat steht Komp hinter Rep. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
   {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
   {"Merkmale", Merkmale, {}}, {"Repraesentation", Repraesentation, ""},
   {"Hauszauber", schema.Boolean, false}, {"Spezialisierungen", Spezialisierungen, {}},
-  {"Wirkung", ZauberWirkung, {}}, {"Dauer", String, ""}, {"Kosten", String, ""}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Probe", Probe, {}})
+  {"Wirkung", ZauberWirkung, {}}, {"Dauer", String, ""}, {"Kosten", String, ""}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Ziel", String, ""}, {"Modifikationen", ZauberModifikationen, {}}, {"Probe", Probe, {}})
 -- Seitenzahl ist optional: beginnt der Eintrag mit einem Namen (String), wird das Feld "Seite" übersprungen.
 -- Neue Schreibweise der Probe: steht direkt hinter dem Namen eine Tabelle, ist das die Probe
 -- und ersetzt Probe1 bis Probe3.
@@ -816,8 +817,8 @@ function schema.Magie.Zauber.example(printer)
   {187, "Nebelwand und Morgendunst", "KL", "FF", "KO", 10, "C", {"Umwelt", Elementar {"Luft", "Wasser"}}, "Mag"},
   {"Pentagramma",                    "MU", "MU", "CH", 4,  "D", {"Antimagie", "Beschwörung", Daemonisch {}, "Geisterwesen"}, "Mag"},
   -- Probe in der neuen Schreibweise: Eigenschaften und ein optionaler Zusatz in einer Tabelle direkt hinter dem Namen
-  {"Odem Arcanum",                   {"KL", "IN", "IN", "+Mod."}, 10, "C", {"Hellsicht"}, "Mag", Dauer = "2 Aktionen", Kosten = "4 AsP", Wirkungsdauer = "ZfP* Stunden", Reichweite = "Berührung"},
-  -- Wirkung (ein String oder mehrere Strings, je eine Zeile), Dauer, Kosten, Wirkungsdauer und Reichweite: nur auf der Zauberliste im Querformat.
+  {"Odem Arcanum",                   {"KL", "IN", "IN", "+Mod."}, 10, "C", {"Hellsicht"}, "Mag", Dauer = "2 Aktionen", Kosten = "4 AsP", Wirkungsdauer = "ZfP* Stunden", Reichweite = "Berührung", Ziel = "Einzelperson", Modifikationen = {"Zauberdauer", "Kosten"}},
+  -- Wirkung (ein String oder mehrere Strings, je eine Zeile), Dauer, Kosten, Wirkungsdauer, Reichweite, Ziel und Modifikationen: nur auf der Zauberliste im Querformat.
   {"Atemnot", "MU", "KO", "KK", 9, "C", {"Eigenschaften"}, "Dru", Wirkung = {"Kehle wird zugeschnürt", "ZfP* Erschöpfung"}},
   {"Fulminictus", "KL", "KO", "KK", 7, "D", {"Schaden"}, "Mag", Wirkung = "Schaden: ZfP* TP(A)"},
 }]])
