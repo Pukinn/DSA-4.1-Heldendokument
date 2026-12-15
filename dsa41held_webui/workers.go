@@ -57,13 +57,33 @@ func sendWithStatus(c *websocket.Conn, status byte, content []byte) {
 }
 
 func (w *Worker) buildPdf(c *websocket.Conn) {
-	_, white := c.Config().Location.Query()["white"]
-	
+	query := c.Config().Location.Query()
+	_, white := query["white"]
+
+	// Optionales Bild für das Deckblatt: Der Parameter image nennt das Format (jpg oder png) und kündigt eine
+	// zweite Nachricht mit den Bilddaten an. Es sind nur diese beiden Endungen erlaubt, da daraus der Dateiname wird.
+	imageExt := ""
+	if values, ok := query["image"]; ok {
+		if len(values) != 1 || (values[0] != "jpg" && values[0] != "png") {
+			sendWithStatus(c, 1, []byte("Unbekanntes Bildformat (erlaubt sind JPG und PNG)."))
+			return
+		}
+		imageExt = values[0]
+	}
+
 	var input []byte
 	if err := websocket.Message.Receive(c, &input); err != nil {
 		os.Stderr.WriteString("websocket error: " + err.Error() + "\n")
 		c.Close()
 		return
+	}
+	var image []byte
+	if imageExt != "" {
+		if err := websocket.Message.Receive(c, &image); err != nil {
+			os.Stderr.WriteString("websocket error while receiving image: " + err.Error() + "\n")
+			c.Close()
+			return
+		}
 	}
 	
 	var baseDir string
@@ -94,6 +114,16 @@ func (w *Worker) buildPdf(c *websocket.Conn) {
 		f.Close()
 	}
 	
+	imageName := ""
+	if imageExt != "" && len(image) > 0 {
+		imageName = "bild." + imageExt
+		if err := ioutil.WriteFile(filepath.Join(dir, imageName), image, 0600); err != nil {
+			os.Stderr.WriteString("error while writing " + imageName + ": " + err.Error() + "\n")
+			c.Close()
+			return
+		}
+	}
+
 	validate := exec.Command("dsa41held", "validate", "held.lua")
 	checker := ProgressChecker{InitialState, c, 0, nil, strings.Builder{}, 0, "", bytes.Buffer{}}
 	validate.Stdout = &checker
@@ -107,12 +137,15 @@ func (w *Worker) buildPdf(c *websocket.Conn) {
 		sendWithStatus(c, 1, checker.fullOutput.Bytes())
 	}
 	
-	var held *exec.Cmd
+	args := []string{"pdf"}
 	if white {
-		held = exec.Command("dsa41held", "pdf", "-w", "held.lua")
-	} else {
-		held = exec.Command("dsa41held", "pdf", "held.lua")
+		args = append(args, "-w")
 	}
+	if imageName != "" {
+		args = append(args, "-i", imageName)
+	}
+	args = append(args, "held.lua")
+	held := exec.Command("dsa41held", args...)
 	held.Stdout = &checker
 	held.Stderr = &checker
 	held.Dir = dir

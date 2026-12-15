@@ -79,9 +79,10 @@ local ZauberdokumentQuer = d.Record:def({name = "ZauberdokumentQuer", descriptio
 local Zauberliste = d.Primitive:def({name = "Zauberliste", description = "Zauberliste."}, "void", true)
 local ZauberlisteQuer = d.Primitive:def({name = "ZauberlisteQuer", description = "Zauberliste im Querformat. Gleicher Aufbau wie die Zauberliste, aber mit breiteren Spalten für Name und Merkmale und daher weniger Zeilen pro Seite."}, "void", true)
 local Ereignisliste = d.Primitive:def({name = "Ereignisliste", description = "Ereignisliste."}, "void", true)
+local Deckblatt = d.Primitive:def({name = "Deckblatt", description = "Deckblatt im Hochformat mit dem Namen des Helden, seiner Profession (jeder Eintrag in einer eigenen Zeile), der Herkunft und einem Bild. Das Bild wird mit Held.Bild angegeben oder auf der Kommandozeile bzw. im Webinterface mitgegeben; ohne Bild bleibt die Fläche leer."}, "void", true)
 
 d:singleton(d.List, {name = "Layout", item_name = "Seite"}, {
-  Front, Talentliste, Kampfbogen, Ausruestungsbogen, Liturgiebogen,
+  Deckblatt, Front, Talentliste, Kampfbogen, Ausruestungsbogen, Liturgiebogen,
   Zauberdokument, ZauberdokumentQuer, Zauberliste, ZauberlisteQuer, Ereignisliste
 }) {
   Front {},
@@ -109,6 +110,7 @@ einzelnen Seiten beschrieben.]])
 end
 function schema.Layout.example(printer)
   printer:highlight([[Layout {
+  Deckblatt {},
   Front {},
   Talentliste {
     Sonderfertigkeiten(6),
@@ -129,12 +131,15 @@ function schema.Layout.example(printer)
 }]])
 end
 
-d:singleton(d.Record, {name = "Held", description = [[Grundlegende Daten des Helden.]]},
+local HeldZeilen = d.Multivalue:def({name = "HeldZeilen", description = "Ein einzelner String oder eine Liste von Strings. Im Heldenbogen werden die Einträge mit Komma verbunden in einer Zeile angezeigt, auf dem Deckblatt (nur Profession) steht jeder Eintrag in einer eigenen Zeile."}, String)
+
+d:singleton(d.Record, {name = "Held", description = [[Grundlegende Daten des Helden. Kultur und Profession können eine Liste sein. Herkunft (z.B. "Al'Anfa") und Bild erscheinen nur auf dem Deckblatt: Auf dem Deckblatt steht „aus “ vor der Herkunft. Bild ist der Pfad zu einer JPG- oder PNG-Datei, relativ zur Heldendatei; ein Bild, das auf der Kommandozeile (--image) oder im Webinterface angegeben wird, hat Vorrang.]]},
   {"Name", String, ""},
   {"GP", OptNum, {}},
   {"Rasse", String, ""},
-  {"Kultur", String, ""},
-  {"Profession", String, ""},
+  {"Kultur", HeldZeilen, {}},
+  {"Herkunft", String, ""},
+  {"Profession", HeldZeilen, {}},
   {"Geschlecht", String, ""},
   {"Tsatag", String, ""},
   {"Groesse", String, ""},
@@ -144,14 +149,16 @@ d:singleton(d.Record, {name = "Held", description = [[Grundlegende Daten des Hel
   {"Stand", String, ""},
   {"Sozialstatus", OptNum, {}},
   {"Titel", Multiline, ""},
-  {"Aussehen", Multiline, ""})
+  {"Aussehen", Multiline, ""},
+  {"Bild", String, ""})
 function schema.Held.example(printer)
   printer:highlight([[Held {
   Name         = "Fette Alrike",
   GP           = 110,
   Rasse        = "Mittelländerin",
-  Kultur       = "Mittelländische Landbevölkerung",
-  Profession   = "Söldnerin",
+  Kultur       = {"Mittelreich", "Mittelländische Landbevölkerung"},
+  Herkunft     = "Gareth",
+  Profession   = {"Söldnerin", "(Tarnung: Marktfrau)"},
   Geschlecht   = "weiblich",
   Tsatag       = "3. Rondra 1020 BF",
   Groesse      = "1,78 Schritt",
@@ -163,6 +170,7 @@ function schema.Held.example(printer)
   -- automatisch umgebrochen, mit {} kann ein Zeilenumbruch an einer bestimmten
   -- Stelle forciert werden.
   Aussehen     = {"Narbe an der rechten Wange", {}, "kurz geschnittene Haare"}
+  Bild         = "alrike.jpg",
   -- Stand und Titel sind nicht gegeben und erhalten daher ihren default-Wert.
 }]])
 end

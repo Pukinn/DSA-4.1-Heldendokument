@@ -1215,4 +1215,7 @@ for _, e in ipairs(schema.Ereignisse:instance()) do
   table.insert(values.Ereignisse, event)
 end
 
+-- Pfad der Heldendatei; wird für Pfade relativ zur Heldendatei gebraucht (z.B. Held.Bild)
+values.heldendatei = input
+
 return values

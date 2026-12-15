@@ -24,12 +24,16 @@ function held_basis.top(self)
   for i,n in ipairs({"Name", "GP", "Rasse", "Kultur", "Profession"}) do
     local_heading(self.labels[n])
     tex.sprint("&")
+    local wert = data.Held[n]
+    if n == "Kultur" or n == "Profession" then
+      wert = common.verbinden(wert, ", ")
+    end
     if i == 5 then
       tex.sprint([[\multicolumn{3}{l}{]])
-      tex.sprint(-2, data.Held[n])
+      tex.sprint(-2, wert)
       tex.sprint("}")
     else
-      tex.sprint(-2, data.Held[n])
+      tex.sprint(-2, wert)
     end
     if i % 2 == 0 then
       tex.sprint([[\\ \hline]])

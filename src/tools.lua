@@ -75,6 +75,7 @@ if gendoc then
 end
 
 local pages_source = {
+  Deckblatt         = "deckblatt.tex",
   Front             = "frontseite.tex",
   Talentliste       = "talentbogen.tex",
   Kampfbogen        = "kampfbogen.tex",

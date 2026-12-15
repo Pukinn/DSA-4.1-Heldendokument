@@ -9,6 +9,7 @@ sub_help(){
   echo "Unterkommandos:\n"
   echo "    pdf            baue ein PDF mit Namen <datei ohne .lua>.pdf"
   echo "        -w         weißer Hintergrund statt der Karte"
+  echo "        -i <bild>  Bild (JPG oder PNG) für das Deckblatt; ersetzt Held.Bild aus der Heldendatei"
   echo "        <datei>    Lua-Datei, die die Heldendaten enthält\n"
   echo "    ereignisse     zeige Tabelle aller Steigerungsereignisse"
   echo "        <datei>    Lua-Datei, die die Heldendaten enthält\n"
@@ -22,9 +23,18 @@ sub_help(){
 
 sub_pdf(){
   BASE_NAME="heldendokument"
+  IMAGE=""
   while :; do
     case $1 in
       -w|--white) BASE_NAME="heldendokument-weiss"
+      ;;
+      -i|--image)
+        shift
+        if [ -z "$1" ]; then
+          echo "Option --image braucht den Pfad zu einem Bild als Argument!"
+          exit 1
+        fi
+        IMAGE="$1"
       ;;
       *) break
     esac
@@ -35,11 +45,22 @@ sub_pdf(){
     exit 1
   fi
   ABS_INPUT="$(cd "$(dirname "$1")"; pwd)/$(basename "$1")"
+  # Ein Bild von der Kommandozeile hat Vorrang vor Held.Bild; DSA_BILD wird vom Deckblatt gelesen.
+  ABS_IMAGE=""
+  if [ -n "$IMAGE" ]; then
+    if [ -f "$IMAGE" ]; then
+      ABS_IMAGE="$(cd "$(dirname "$IMAGE")"; pwd)/$(basename "$IMAGE")"
+    else
+      echo "Warnung: Bilddatei '$IMAGE' nicht gefunden, das Deckblatt wird ohne Bild erzeugt." >&2
+      ABS_IMAGE="$IMAGE"
+    fi
+  fi
   DIR=$(mktemp -d)
   RES=$(pwd)/${"$" + "{1%.lua}"}.pdf
   SOURCES="${builtins.placeholder "out"}"
   mkdir -p "$DIR/.texcache/texmf-var"
   env TEXHOME="$DIR/.cache" \
+      DSA_BILD="$ABS_IMAGE" \
       TEXMFVAR="$DIR/.cache/texmf-var" \
       SOURCE_DATE_EPOCH=$(date -r "$ABS_INPUT" +%s) \
       latexmk -interaction=nonstopmode -output-directory="$DIR" \

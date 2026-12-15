@@ -1,0 +1,11 @@
+\begin{dsaCharacterSheet}
+    \vspace*{1.8cm}
+    % Kopfblock in einer Box setzen, damit seine Höhe für die Bildgröße bekannt ist
+    \sbox{\dsadeckkopf}{\parbox{\textwidth}{\centering
+        \directlua{deckblatt.name()}%
+        \directlua{deckblatt.profession()}%
+        \directlua{deckblatt.herkunft()}%
+    }}%
+    \noindent\usebox{\dsadeckkopf}\par
+    \directlua{deckblatt.bild()}
+\end{dsaCharacterSheet}

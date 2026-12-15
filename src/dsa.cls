@@ -109,6 +109,10 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \newlength\dsaOldParindent
+\newsavebox\dsadeckbox
+\newsavebox\dsadeckkopf
+\newlength\dsadeckhoehe
+\newlength\dsadeckbreite
 \newlength\ritualnamew
 \newlength\ritualprobew
 \newlength\ritualwirkw

@@ -78,6 +78,32 @@
         min-width: 80vw;
         min-height: 80vh;
       }
+      .filerow {
+        display: flex;
+        align-items: center;
+        gap: .5em;
+        margin: .4em 0;
+      }
+      .filerow button:first-child {
+        min-width: 14em;
+      }
+      .filename {
+        color: #555;
+        word-break: break-all;
+      }
+      .filename.chosen {
+        color: black;
+      }
+      #warn {
+        margin: .4em 0;
+        max-width: 28em;
+        padding: .3em .5em;
+        border-left: 4px solid #d98200;
+        background-color: #fff3dc;
+      }
+      #generate {
+        margin-top: .3em;
+      }
     </style>
   </head>
   <body>
@@ -94,11 +120,22 @@
       </section>
       <section class="command">
         <h2>Generiere einen Helden</h2>
-        <form action="#" id="main" class="content">
+        <form action="#" id="main" class="content" onsubmit="return false;">
           <input type="checkbox" name="white" id="white" />
           <label for="white">weißer Hintergrund (statt Karte)</label><br />
-          <label for="data">Lua-Datei:</label>
-          <input id="luadata" name="data" type="file" />
+          <div class="filerow">
+            <button type="button" id="luabtn">Lua-Datei wählen …</button>
+            <span id="luaname" class="filename">keine Datei gewählt</span>
+            <input id="luadata" name="data" type="file" accept=".lua" hidden />
+          </div>
+          <div class="filerow">
+            <button type="button" id="imgbtn">Bild wählen … (optional)</button>
+            <span id="imgname" class="filename">kein Bild gewählt</span>
+            <button type="button" id="imgclear" title="Bild entfernen" hidden>×</button>
+            <input id="imgdata" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+          </div>
+          <p id="warn" hidden></p>
+          <button type="button" id="generate" disabled>Generieren</button>
         </form>
       </section>
       <section class="command">
@@ -168,7 +205,7 @@
           output.innerText = text;
         }).catch(showError);
       }
-      function renderFile(name, content) {
+      function renderFile(name, content, image) {
         const overlay = document.getElementById("overlay");
         const progress = document.getElementById("progress");
         const loc = window.location;
@@ -178,8 +215,15 @@
         } else {
           ws_uri += "//" + loc.host + loc.pathname + "/process";
         }
+        const params = [];
         if (document.getElementById("white").checked) {
-          ws_uri += "?white";
+          params.push("white");
+        }
+        if (image) {
+          params.push("image=" + image.ext);
+        }
+        if (params.length > 0) {
+          ws_uri += "?" + params.join("&");
         }
         socket = new WebSocket(ws_uri);
         socket.binaryType = "arraybuffer";
@@ -192,6 +236,9 @@
           progress.value = "";
           overlay.style.display = "flex";
           socket.send(content);
+          if (image) {
+            socket.send(image.content);
+          }
         });
         socket.addEventListener("message", function (event) {
           const arr = new Uint8Array(event.data);
@@ -223,21 +270,88 @@
         return false;
       }
       
-      document.getElementById("luadata").onchange = function(e) {
-        e.preventDefault();
-        output.innerText = "";
-        const input = e.target;
-        if (input.files.length == 0) return;
-        let file = input.files[0];
-        let reader = new FileReader();
-        
-        reader.addEventListener("load", function (e) {
-          input.value = "";
-          renderFile(file.name, e.target.result);
-        });
-        reader.readAsArrayBuffer(file);
+      // Heldendatei und optionales Bild werden erst gelesen und angezeigt; erzeugt wird per Knopfdruck.
+      let luaFile = null;   // {name, content}
+      let imgFile = null;   // {name, ext, content}
+      const luaInput = document.getElementById("luadata");
+      const imgInput = document.getElementById("imgdata");
+      const warn = document.getElementById("warn");
+      const generateBtn = document.getElementById("generate");
+
+      function setName(id, text, chosen) {
+        const el = document.getElementById(id);
+        el.innerText = text;
+        el.classList.toggle("chosen", chosen);
       }
-      
+
+      // Bild, das in der Heldendatei angegeben ist (nur wenn die Datei ein Deckblatt enthält)
+      function bildInLua() {
+        if (luaFile === null) return null;
+        const text = new TextDecoder().decode(luaFile.content);
+        if (!/^\s*Deckblatt\s*\{/m.test(text)) return null;
+        const m = /^\s*Bild\s*=\s*(["'])(.*?)\1/m.exec(text);
+        return m ? m[2] : null;
+      }
+
+      function updateWarning(extra) {
+        const lines = [];
+        if (extra) lines.push(extra);
+        const bild = bildInLua();
+        if (bild !== null && imgFile === null) {
+          lines.push("In der Heldendatei ist das Bild „" + bild + "“ angegeben, es wurde aber kein Bild hochgeladen. " +
+            "Das Deckblatt wird ohne Bild erzeugt – du kannst trotzdem generieren.");
+        }
+        warn.innerText = lines.join("\n");
+        warn.hidden = lines.length == 0;
+      }
+
+      document.getElementById("luabtn").onclick = function() { luaInput.click(); };
+      document.getElementById("imgbtn").onclick = function() { imgInput.click(); };
+
+      luaInput.onchange = function(e) {
+        output.innerText = "";
+        if (luaInput.files.length == 0) return;
+        const file = luaInput.files[0];
+        file.arrayBuffer().then(function(content) {
+          luaFile = {name: file.name, content: content};
+          setName("luaname", file.name, true);
+          generateBtn.disabled = false;
+          updateWarning();
+        });
+      };
+
+      imgInput.onchange = function(e) {
+        if (imgInput.files.length == 0) return;
+        const file = imgInput.files[0];
+        const ext = file.name.substring(file.name.lastIndexOf(".") + 1).toLowerCase();
+        if (ext !== "jpg" && ext !== "jpeg" && ext !== "png") {
+          imgInput.value = "";
+          updateWarning("„" + file.name + "“ wurde nicht übernommen: Es sind nur JPG- und PNG-Bilder möglich.");
+          return;
+        }
+        file.arrayBuffer().then(function(content) {
+          imgFile = {name: file.name, ext: ext === "png" ? "png" : "jpg", content: content};
+          setName("imgname", file.name, true);
+          document.getElementById("imgclear").hidden = false;
+          updateWarning();
+        });
+      };
+
+      document.getElementById("imgclear").onclick = function() {
+        imgFile = null;
+        imgInput.value = "";
+        setName("imgname", "kein Bild gewählt", false);
+        document.getElementById("imgclear").hidden = true;
+        updateWarning();
+      };
+
+      generateBtn.onclick = function(e) {
+        e.preventDefault();
+        if (luaFile === null) return;
+        output.innerText = "";
+        renderFile(luaFile.name, luaFile.content, imgFile);
+      };
+
       document.getElementById("closeError").onclick = function(event) {
         document.getElementById("error").style.display = "none";
         document.getElementById("processing").style.display = "";

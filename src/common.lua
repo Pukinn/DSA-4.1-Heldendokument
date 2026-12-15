@@ -413,6 +413,7 @@ end
 common.value_line = value_line
 
 local pages_source = {
+  Deckblatt         = "deckblatt.tex",
   Front             = "frontseite.tex",
   Talentliste       = "talentbogen.tex",
   Kampfbogen        = "kampfbogen.tex",
@@ -424,6 +425,17 @@ local pages_source = {
   ZauberlisteQuer   = "zauberliste.tex",
   Ereignisliste     = "ereignisse.tex",
 }
+
+-- Verbindet die Einträge eines Multivalue (oder einen String) mit dem Trenner zu einem String.
+function common.verbinden(werte, trenner)
+  local teile = {}
+  if type(werte) == "table" then
+    for _, w in ipairs(werte) do teile[#teile + 1] = tostring(w) end
+  elseif werte ~= nil then
+    teile[1] = tostring(werte)
+  end
+  return table.concat(teile, trenner)
+end
 
 function common.pages()
   for i,p in ipairs(data.Layout.value) do

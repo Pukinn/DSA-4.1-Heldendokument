@@ -1,5 +1,5 @@
 SOURCES = \
-	src/ausruestung.tex src/common.lua src/common.tex src/dsa.cls \
+	src/ausruestung.tex src/common.lua src/common.tex src/deckblatt.lua src/deckblatt.tex src/dsa.cls \
 	src/frontseite.lua src/frontseite.tex src/heldendokument.tex \
 	src/kampfbogen.lua src/kampfbogen.tex \
 	src/liturgien.tex src/misc-macros.tex \

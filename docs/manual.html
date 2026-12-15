@@ -108,7 +108,8 @@ docker load -i dsa41held_webui.tar</code></pre>
       
       <p>Die Funktionen sind für beide Interfaces (Kommandozeile und Web) identisch.
          Bei jeder Funktion wird der Kommandozeilenaufruf angegeben.
-         Auf der Weboberfläche werden Aktionen gestartet, indem die Quelldatei im entsprechenden Steuerelement ausgewählt wird.</p>
+         Auf der Weboberfläche werden Aktionen gestartet, indem die Quelldatei im entsprechenden Steuerelement ausgewählt wird.
+         Nur die PDF-Generierung hat dort einen eigenen Knopf „Generieren“, weil neben der Lua-Datei noch ein Bild für das Deckblatt ausgewählt werden kann.</p>
       
       <h3>Heldensoftware-Import</h3>
             
@@ -123,14 +124,22 @@ docker load -i dsa41held_webui.tar</code></pre>
       
       <h3>PDF-Generierung</h3>
       
-      <pre><code>dsa41held pdf [-w] &lt;heldendatei&gt;</code></pre>
+      <pre><code>dsa41held pdf [-w] [-i &lt;bild&gt;] &lt;heldendatei&gt;</code></pre>
       
       <p>Gib <code>-w</code> an, um weißen Hintergrund (statt der Karte) zu bekommen.
+         Mit <code>-i</code> (<code>--image</code>) gibst du das Bild für das <a href="#deckblatt">Deckblatt</a> an.
          Die Heldendatei muss eine Lua-Datei sein, die der <a href="format.html">Formatspezifikation</a> genügt.
          Die Formatspezifikation ist relativ komplex und dem durchschnittlichen Nutzer wird empfohlen, einfach den Import aus der Heldensoftware zu benutzen, um die Lua-Datei zu erzeugen.
          Die Modifikation des Layouts (z.B. andere Reihenfolge der Talentgruppen, andere Zeilenanzahl in verschiedenen Tabellen usw.) ist allerdings nur direkt in der Lua-Eingabe möglich.
          Die Erstellung eines PDFs dauert etwas länger (auf meinem System – MBP M1 Pro 32GB – etwa 18 Sekunden).
          Wer statt der enormen LuaLaTeX-Ausgabe auf der Kommandozeile lieber einen Fortschrittsbalken haben möchte, sollte das Webinterface benutzen.</p>
+      
+      <h3 id="deckblatt">Deckblatt mit Bild</h3>
+      
+      <p>Steht im <a href="format.html#Layout">Layout</a> der Eintrag <code>Deckblatt {}</code>, wird eine Titelseite mit dem Namen des Helden, seiner Profession (jeder Eintrag der Liste in einer eigenen Zeile), der Herkunft („aus …“) und einem Bild erzeugt.
+         Das Bild (JPG oder PNG) wird in der Heldendatei mit <code>Held.Bild</code> angegeben, als Pfad relativ zur Heldendatei, oder mit <code>-i</code> auf der Kommandozeile; letzteres hat Vorrang.
+         Im Webinterface wählst du das Bild mit dem Knopf „Bild wählen“; ein dort gewähltes Bild hat ebenfalls Vorrang.
+         Fehlt das Bild, wird das Deckblatt ohne Bild erzeugt; das Webinterface weist darauf vorher hin.</p>
       
       <h3>Steigerungsereignisse</h3>
       
