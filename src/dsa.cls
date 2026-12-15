@@ -142,6 +142,8 @@
 \newdimen\zlmodmess
 \newdimen\zlmerkmin
 \newdimen\zlmerkmess
+\newdimen\zltechmin
+\newdimen\zltechmess
 \newbox\zlbox
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer

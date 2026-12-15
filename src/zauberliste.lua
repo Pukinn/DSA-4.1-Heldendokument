@@ -138,12 +138,16 @@ local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag si
 -- "KL bei Vertraute/Reit/Haustiere +3 - +5".
 local ZIEL_MAX_FAKTOR = 1.3
 local MOD_MAX_FAKTOR = 1.2
+-- Davor steht die optionale Spalte "Technik" (vor Merkmale): mindestens so breit wie die Überschrift,
+-- höchstens das Dreifache davon.
+local TECHNIK_MAX_FAKTOR = 3
 local MOD_KOPF = {raw = [[\raggedright\arraybackslash Modifikationen~/ \mbox{Varianten}]]} -- Umbruch nur hinter dem "/", "Varianten" nicht getrennt
 local WIRKUNG_MIN = 3 -- cm; reicht der Platz nicht, werden zuerst Modifikationen, dann Merkmale schmaler
 local DAUER_MAX_FAKTOR = 1.5
 local SPALTE_RESERVE = 0.5 -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 local mit_wirkung = false
 local mit_mod = false
+local mit_tech = false
 local function mod_belegt()
   for _, z in ipairs(data.Magie.Zauber) do
     if #z.Modifikationen > 0 then return true end
@@ -238,6 +242,7 @@ function zauberliste.messen()
   tex.sprint([[\settowidth{\zlzielmin}{\scriptsize\dsaSH{}Ziel}\settowidth{\zlzielmax}{(Einzelobjekt)}\zlzielmess=0pt ]])
   tex.sprint([[\settowidth{\zlmodmin}{\scriptsize\dsaSH{}Modifikationen~/}]])
   tex.sprint([[\settowidth{\zlmodmax}{KL bei Vertraute/Reit/Haustiere +3 - +5}\zlmodmess=0pt ]])
+  tex.sprint([[\settowidth{\zltechmin}{\scriptsize\dsaSH{}Technik}\zltechmess=0pt ]])
   tex.sprint([[\settowidth{\zlmerkmin}{\scriptsize\dsaSH{}Merkmale}\zlmerkmess=0pt ]])
   for _, z in ipairs(data.Magie.Zauber) do
     if ist_quer() then
@@ -251,6 +256,11 @@ function zauberliste.messen()
       end
     end
     if ist_quer() then
+      if z.Technik ~= "" then
+        tex.sprint([[\settowidth{\zlmesstmp}{]])
+        tex.sprint(-2, z.Technik)
+        tex.sprint([[}\ifdim\zlmesstmp>\zltechmess \zltechmess=\zlmesstmp\fi]])
+      end
       for _, zeile in ipairs(z.Modifikationen) do
         tex.sprint([[\settowidth{\zlmesstmp}{]])
         tex.sprint(-2, zeile)
@@ -303,8 +313,9 @@ function zauberliste.spalten(linewidth_sp)
   local mehr = probe - probe_alt
 
   local wirkung = 0
-  local modbreite = 0
+  local modbreite, techbreite = 0, 0
   mit_mod = false
+  mit_tech = false
   for _, sp in ipairs(ZUSATZ) do
     sp.aktiv = mit_wirkung and irgendwo_belegt(sp.feld)
     sp.breite = 0
@@ -332,31 +343,49 @@ function zauberliste.spalten(linewidth_sp)
         zusatz = zusatz .. string.format([[x{%.5fcm}|]], sp.breite)
       end
     end
-    wirkung = math.max(gesamt, 1)
-    local modspalte = ""
+    -- linksbündige Spalten zwischen Wirkung und Merkmale: Modifikationen und Technik
     mit_mod = mod_belegt()
-    modbreite = 0
-    if mit_mod then
-      local mod_min = (tex.dimen.zlmodmin + SPALTE_RESERVE * 65536) / cm
-      local mod_max = math.max(mod_min, tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR)
-      modbreite = math.max(mod_min, math.min(mod_max, (tex.dimen.zlmodmess + SPALTE_RESERVE * 65536) / cm))
-      -- zu wenig Platz für die Wirkung: erst Modifikationen, dann Merkmale bis zur Überschriftenbreite verkleinern
-      local rest = gesamt - modbreite - WIRKUNG_PAD
-      if rest < WIRKUNG_MIN then
-        local abzug = math.min(WIRKUNG_MIN - rest, modbreite - mod_min)
-        modbreite = modbreite - abzug
+    mit_tech = irgendwo_belegt("Technik")
+    local flex = {
+      {aktiv = mit_mod, mess = "zlmodmess",
+        min = (tex.dimen.zlmodmin + SPALTE_RESERVE * 65536) / cm,
+        max = tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR},
+      {aktiv = mit_tech, mess = "zltechmess",
+        min = (tex.dimen.zltechmin + SPALTE_RESERVE * 65536) / cm,
+        max = tex.dimen.zltechmin / cm * TECHNIK_MAX_FAKTOR},
+    }
+    local rest = gesamt
+    for _, f in ipairs(flex) do
+      if f.aktiv then
+        f.breite = math.max(f.min, math.min(math.max(f.min, f.max), (tex.dimen[f.mess] + SPALTE_RESERVE * 65536) / cm))
+        rest = rest - f.breite - WIRKUNG_PAD
+      end
+    end
+    -- zu wenig Platz für die Wirkung: erst Modifikationen und Technik, dann Merkmale bis zur
+    -- Überschriftenbreite verkleinern
+    for _, f in ipairs(flex) do
+      if f.aktiv and rest < WIRKUNG_MIN then
+        local abzug = math.min(WIRKUNG_MIN - rest, f.breite - f.min)
+        f.breite = f.breite - abzug
         rest = rest + abzug
       end
-      wirkung = math.max(rest, 1)
-      modspalte = string.format([[p{%.5fcm}|]], modbreite)
     end
-    if wirkung < WIRKUNG_MIN then
-      local abzug = math.min(WIRKUNG_MIN - wirkung, merkmale - merk_min)
+    if rest < WIRKUNG_MIN then
+      local abzug = math.min(WIRKUNG_MIN - rest, merkmale - merk_min)
       if abzug > 0 then
         merkmale = merkmale - abzug
-        wirkung = wirkung + abzug
+        rest = rest + abzug
       end
     end
+    wirkung = math.max(rest, 1)
+    local modspalte = ""
+    for _, f in ipairs(flex) do
+      if f.aktiv then
+        modspalte = modspalte .. string.format([[p{%.5fcm}|]], f.breite)
+      end
+    end
+    modbreite = flex[1].aktiv and flex[1].breite or 0
+    techbreite = flex[2].aktiv and flex[2].breite or 0
     spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|%sp{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.55cm}]],
       seitenspalte, name, probe, zusatz, wirkung, modspalte, merkmale)
   else
@@ -364,7 +393,7 @@ function zauberliste.spalten(linewidth_sp)
     spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.55cm}]],
       seitenspalte, name, probe, merkmale)
   end
-  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite}
+  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite, tech = techbreite}
   tex.sprint([[\gdef\zlcols{]] .. spec .. "}")
 end
 
@@ -383,6 +412,7 @@ function zauberliste.kopf()
     end
     spalten[#spalten + 1] = "Wirkung"
     if mit_mod then spalten[#spalten + 1] = MOD_KOPF end
+    if mit_tech then spalten[#spalten + 1] = "Technik" end
     for _, v in ipairs({"Merkmale", "Rep", "Komp", "Lern"}) do
       spalten[#spalten + 1] = v
     end
@@ -489,6 +519,7 @@ function zauberliste.hoehen()
     if mit_wirkung then
       messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
       if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end) end
+      if mit_tech then messen(i, breiten.tech, false, function() tex.sprint(-2, z.Technik) end) end
       for _, sp in ipairs(ZUSATZ) do
         if sp.aktiv then messen(i, sp.breite, true, function() tex.sprint(-2, z[sp.feld]) end) end
       end
@@ -534,7 +565,7 @@ function zauberliste.weiter(seite)
 end
 
 local function leere_zeile()
-  local n = 6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0) + (mit_mod and 1 or 0)
+  local n = 6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0) + (mit_mod and 1 or 0) + (mit_tech and 1 or 0)
   for _, sp in ipairs(ZUSATZ) do
     if sp.aktiv then n = n + 1 end
   end
@@ -565,6 +596,10 @@ local function zauberzeile(z)
     tex.sprint("&")
     if mit_mod then
       zelle_modifikationen(z)
+      tex.sprint("&")
+    end
+    if mit_tech then
+      tex.sprint(-2, z.Technik)
       tex.sprint("&")
     end
     zelle_merkmale(z)
