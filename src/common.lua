@@ -321,13 +321,15 @@ function common.checkboxlist(items)
   end
 end
 
--- TeX-Code für den kleinen grauen Bruch, der den Gedächtnis-Faktor neben einer Steigerungsspalte
--- anzeigt. Bei Faktor 1 (kein Vorteil, der die Kosten senkt) bleibt er leer.
+-- TeX-Code für den kleinen Faktor ("×" und ein gestapelter Bruch), der den Gedächtnis-Faktor neben
+-- einer Steigerungsspalte anzeigt. Er erbt die Farbe der Spaltenschrift und beeinflusst die Zeilenhöhe
+-- nicht. Bei Faktor 1 (kein Vorteil, der die Kosten senkt) bleibt er leer.
 function common.faktor_tex(faktor)
   if faktor == nil or faktor[2] == "1" then
     return ""
   end
-  return [[\kern1pt\textcolor{gray}{\tiny\mbox{]] .. faktor[2] .. [[}}]]
+  local zaehler, nenner = faktor[2]:match("^(%d+)/(%d+)$")
+  return [[\kern1pt\raisebox{0pt}[0pt][0pt]{$\scriptstyle\times\frac{]] .. zaehler .. "}{" .. nenner .. [[}$}]]
 end
 
 function common.ritualkenntnis(items, count)

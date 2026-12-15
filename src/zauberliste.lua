@@ -81,6 +81,9 @@ local MERKMALE_HOCH = 5.2 -- cm
 -- Die Tabelle mit den Grundbreiten ist um diesen Betrag breiter als die Box; er wird von der Spalte
 -- Merkmale abgezogen, damit rechts derselbe Abstand zum Rahmen bleibt wie links.
 local UEBERSTAND = 0.18   -- cm
+-- Die Spalte "Lern" ist um diesen Betrag breiter als die frühere Grundbreite von 0,55 cm, damit der
+-- Gedächtnis-Faktor neben der Spalte Platz hat; die Spalte Name gibt die Breite ab.
+local LERN_MEHR = 0.2     -- cm
 
 local function ist_quer()
   -- current_page ist für Seiten ohne Parameter (void) nicht gesetzt, daher der Seitentyp separat
@@ -297,7 +300,7 @@ function zauberliste.spalten(linewidth_sp)
   mit_seite = irgendwo_seite()
   mit_wirkung = ist_quer()
   local extra = (linewidth_sp - tex.sp(BREITE_HOCH .. "cm")) / cm
-  local name = NAME_HOCH + extra / 2
+  local name = NAME_HOCH + extra / 2 - LERN_MEHR
   local merkmale = MERKMALE_HOCH + extra / 2 - UEBERSTAND
   local seitenspalte = [[y{]] .. SEITE_BREITE .. [[cm}|]]
   if not mit_seite then
@@ -386,11 +389,11 @@ function zauberliste.spalten(linewidth_sp)
     end
     modbreite = flex[1].aktiv and flex[1].breite or 0
     techbreite = flex[2].aktiv and flex[2].breite or 0
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|%sp{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.55cm}]],
+    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|%sp{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.75cm}]],
       seitenspalte, name, probe, zusatz, wirkung, modspalte, merkmale)
   else
     name = name - mehr
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.55cm}]],
+    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.75cm}]],
       seitenspalte, name, probe, merkmale)
   end
   breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite, tech = techbreite}
