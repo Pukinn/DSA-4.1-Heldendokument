@@ -78,6 +78,9 @@ local ZEILEN_QUER = 30
 local BREITE_HOCH = 18.4  -- cm
 local NAME_HOCH = 6.95    -- cm
 local MERKMALE_HOCH = 5.2 -- cm
+-- Die Tabelle mit den Grundbreiten ist um diesen Betrag breiter als die Box; er wird von der Spalte
+-- Merkmale abgezogen, damit rechts derselbe Abstand zum Rahmen bleibt wie links.
+local UEBERSTAND = 0.18   -- cm
 
 local function ist_quer()
   -- current_page ist für Seiten ohne Parameter (void) nicht gesetzt, daher der Seitentyp separat
@@ -122,7 +125,7 @@ function zauberliste.spalten(linewidth_sp)
     seitenspalte = ""
   end
   tex.sprint(string.format([[\global\zlextra=%dsp\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm]],
-    extra_sp, name, MERKMALE_HOCH + extra / 2))
+    extra_sp, name, MERKMALE_HOCH + extra / 2 - UEBERSTAND))
   tex.sprint([[\gdef\zlcols{]] .. seitenspalte
     .. [[p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|y{0.65cm}|x{0.6cm}|p{\zlmerkw}|x{0.8cm}|x{0.55cm}}]])
 end
