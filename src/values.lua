@@ -399,7 +399,19 @@ function values:tgruppe_schwierigkeit(gruppe)
   return skt.spalte:name(val)
 end
 
-function values:tgruppe_faktor(gruppe)
+-- Faktor auf die AP-Kosten durch Gutes/Eidetisches Gedächtnis. Für Zauber in
+-- druidischer Repräsentation ("Dru") gilt eine Sonderregel (Wege der Zauberei,
+-- S. 319): Aktivieren und Steigern kosten nur 2/3 (Gutes Gedächtnis) bzw. 1/3
+-- (Eidetisches Gedächtnis). `repraesentation` wird nur für Zauber ausgewertet.
+function values:tgruppe_faktor(gruppe, repraesentation)
+  if gruppe == "Zauber" and repraesentation == "Dru" then
+    if self.Vorteile.EidetischesGedaechtnis then
+      return skt.faktor["1/3"]
+    elseif self.Vorteile.GutesGedaechtnis then
+      return skt.faktor["2/3"]
+    end
+    return skt.faktor["1"]
+  end
   if gruppe == "SprachenUndSchriften" or gruppe == "Zauber" then
     if self.Vorteile.EidetischesGedaechtnis then
       return skt.faktor["1/2"]
@@ -673,7 +685,7 @@ function values:zaubersteigerung(e)
       end
       event[1] = event[1] .. tonumber(z.ZfW) .. " auf " .. tonumber(e.Zielwert)
       local spalte = self:lernschwierigkeit(z)
-      local faktor = self:tgruppe_faktor("Zauber")
+      local faktor = self:tgruppe_faktor("Zauber", z.Repraesentation)
       local ap = 0
       while z.ZfW < e.Zielwert do
         z.ZfW = z.ZfW + 1
@@ -920,7 +932,7 @@ function values:aktiviere(e)
       tex.error("[Aktiviere] " .. e.Name .. ": Zauber muss Repräsentation haben!\n")
     end
     ap = skt:kosten(skt.spalte:effektiv(self:lernschwierigkeit(e.Subjekt), 0, e.Methode), 0)
-    faktor = self:tgruppe_faktor("Zauber")
+    faktor = self:tgruppe_faktor("Zauber", e.Subjekt.Repraesentation)
     self.Magie.Zauber:append(e.Subjekt, e.Sortierung)
     event[1] = "Zauberaktivierung ("
   elseif smt.name == "Ritual" then
