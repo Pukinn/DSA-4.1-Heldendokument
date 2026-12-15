@@ -136,12 +136,20 @@ function talent.koerper(v)
   end
 end
 
+-- Steigerungsspalte einer Sprache oder Schrift, mit dem Gedächtnis-Faktor (falls er die Kosten senkt).
+function talent.spalte(spalte)
+  tex.sprint([[\mbox{]])
+  tex.sprint(-2, spalte)
+  tex.sprint(common.faktor_tex(data:tgruppe_faktor("SprachenUndSchriften")))
+  tex.sprint([[}]])
+end
+
 function talent.sprache(v, prefix)
   tex.sprint([[& \hspace{-8pt}\faComments{} ]] .. prefix)
   talent.namecol(v.Name, v.Dialekt)
   tex.sprint(" & ")
   if string.len(v.Name) > 0 then
-    tex.sprint(-2, data:sprache_schwierigkeit(v))
+    talent.spalte(data:sprache_schwierigkeit(v))
   end
   for i=2,3 do
     tex.sprint("& ")
@@ -154,7 +162,7 @@ function talent.schrift(v, mod)
   tex.sprint(-2, v[1])
   tex.sprint(" & ")
   if v.Steigerungsspalte ~= nil then
-    tex.sprint(-2, data:schrift_schwierigkeit(v))
+    talent.spalte(data:schrift_schwierigkeit(v))
   end
   for i=3,4 do
     tex.sprint("& ")
@@ -223,8 +231,8 @@ function gruppe.spec(self, name)
         [[Ix{0.4cm}Ix{1cm}Ix{0.65cm}@{\dotsepa}x{0.65cm}Iy{0.55cm}@{\hskip 0.1cm}]],
         [[& \Th{BE} & \Th{AT} & \Th{PA} & \multicolumn{1}{c}{\Th{TaW}}]]
   elseif name == "SprachenUndSchriften" then
-    return "Sprachen & Schriften", nil, 3, 6.245, 5,
-        [[Ix{0.4cm}Ix{0.9cm}Iy{0.55cm}@{\hskip 0.1cm}]],
+    return "Sprachen & Schriften", nil, 3, 5.895, 5,
+        [[Ix{0.75cm}Ix{0.9cm}Iy{0.55cm}@{\hskip 0.1cm}]],
         [[& \Th{Komp} & \multicolumn{1}{c}{\Th{TaW}}]]
   end
   local spalte = data:tgruppe_schwierigkeit(name)
@@ -289,6 +297,7 @@ function gruppe.render(self, g, start_white)
     tex.sprint(num_items - title_col_len + 1)
     tex.sprint([[}{l}{\multirow{2}{*}{\raisebox{-.5em}{\color{gray}\normalsize\bfseries ]])
     tex.sprint(-2, spalte)
+    tex.sprint(common.faktor_tex(data:tgruppe_faktor(name)))
     tex.sprint([[}}}]])
   end
   tex.sprint([[ \\ \restorearstrut]])

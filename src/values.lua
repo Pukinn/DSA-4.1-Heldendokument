@@ -822,6 +822,16 @@ function values:eig_steigerung(e)
   return event
 end
 
+-- Faktor auf die AP-Kosten der Ritualkenntnis durch Gutes/Eidetisches Gedächtnis.
+function values:ritualkenntnis_faktor()
+  if self.Vorteile.EidetischesGedaechtnis then
+    return skt.faktor["1/2"]
+  elseif self.Vorteile.GutesGedaechtnis then
+    return skt.faktor["3/4"]
+  end
+  return skt.faktor["1"]
+end
+
 function values:rkw_steigerung(e)
   local r = nil
   for _, v in ipairs(self.Magie.Ritualkenntnis) do
@@ -833,12 +843,7 @@ function values:rkw_steigerung(e)
   if r == nil then
     tex.error("[RkW] unbekannter Name: " .. e.Name)
   end
-  local faktor = skt.faktor["1"]
-  if self.Vorteile.EidetischesGedaechtnis then
-    faktor = skt.faktor["1/2"]
-  elseif self.Vorteile.GutesGedaechtnis then
-    faktor = skt.faktor["3/4"]
-  end
+  local faktor = self:ritualkenntnis_faktor()
   local ap = 0
   local event = {"Ritualkenntnis (" .. e.Name .. ", " .. e.Methode .. ") von " .. tostring(r.Wert) .. " auf " .. e.Zielwert}
   while r.Wert < e.Zielwert do

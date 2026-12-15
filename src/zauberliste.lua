@@ -615,7 +615,11 @@ local function zauberzeile(z)
     tex.sprint(-2, z.Repraesentation)
   end
   tex.sprint("&")
-  tex.sprint(-2, data:lernschwierigkeit(z))
+  local lern = data:lernschwierigkeit(z)
+  tex.sprint(-2, lern)
+  if lern ~= "" then
+    tex.sprint(common.faktor_tex(data:tgruppe_faktor("Zauber", z.Repraesentation)))
+  end
 end
 
 -- Gibt die Zauber `erste` bis `letzte` aus, danach `leer` leere Zeilen.

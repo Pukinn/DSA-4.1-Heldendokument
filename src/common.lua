@@ -321,11 +321,21 @@ function common.checkboxlist(items)
   end
 end
 
+-- TeX-Code für den kleinen grauen Bruch, der den Gedächtnis-Faktor neben einer Steigerungsspalte
+-- anzeigt. Bei Faktor 1 (kein Vorteil, der die Kosten senkt) bleibt er leer.
+function common.faktor_tex(faktor)
+  if faktor == nil or faktor[2] == "1" then
+    return ""
+  end
+  return [[\kern1pt\textcolor{gray}{\tiny\mbox{]] .. faktor[2] .. [[}}]]
+end
+
 function common.ritualkenntnis(items, count)
+  local faktor = common.faktor_tex(data:ritualkenntnis_faktor())
   tex.sprint([[{\normalfont\normalsize\setlength{\arrayrulewidth}{1pt}
-    \begin{NiceTabular}{p{3.7cm}@{(}x{3.2cm}@{):\hspace{2pt}}x{0.7cm}x{0.5cm}}]])
+    \begin{NiceTabular}{p{3.7cm}@{(}x{2.95cm}@{):\hspace{2pt}}x{0.7cm}x{0.75cm}}]])
   for i,v in ipairs(items) do
-    tex.sprint(string.format([[\large\mansontt\bfseries Ritualkenntnis & %s & %s & \color{gray}\bfseries %s \\ \cline{3-3} ]], v.Name, v.Wert, v.Steigerung))
+    tex.sprint(string.format([[\large\mansontt\bfseries Ritualkenntnis & %s & %s & \mbox{\color{gray}\bfseries %s%s} \\ \cline{3-3} ]], v.Name, v.Wert, v.Steigerung, faktor))
     if i ~= count then
       tex.sprint([[\multicolumn{3}{c}{}\\[-12pt] ]])
     end
