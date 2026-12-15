@@ -183,6 +183,7 @@ function eigenschaften.rechts(self)
               \hspace{0.1cm}\tiny\normalfont\raisebox{2pt}{
               \begin{minipage}{3cm}
                 \directlua{common.checkbox(data.SF.Magisch.GefaessDerSterne)} Gefäß der Sterne (AE: CH×2) \\[1.5pt]
+                \directlua{common.checkbox_mit_wert(data.Vorteile.Magisch.Astralmacht, "Astralmacht")}
               \end{minipage}
             }}]])
           else

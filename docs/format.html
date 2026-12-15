@@ -431,7 +431,7 @@ einzelnen Seiten beschrieben.</p>
 
 <p>Flink(2) ist exklusiv für Goblins, die es zweimal wählen dürfen.</p>
 
-</section><section><h2 id="Vorteile.Magisch">Vorteile.Magisch (<a href="#Multivalue">Multivalue</a>)</h2><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>known</th><td>(<a href="#AstraleRegeneration">AstraleRegeneration</a>, <em>forbid</em>), (<a href="#BegabungFuerMerkmal">BegabungFuerMerkmal</a>, <em>merge</em>), (<a href="#BegabungFuerRitual">BegabungFuerRitual</a>, <em>merge</em>), (<a href="#BegabungFuerZauber">BegabungFuerZauber</a>, <em>merge</em>), <code>"Eigeboren"</code>, <code>"Halbzauberer"</code>, (<a href="#Meisterhandwerk">Meisterhandwerk</a>, <em>merge</em>), (<a href="#UebernatuerlicheBegabung">UebernatuerlicheBegabung</a>, <em>merge</em>), <code>"Viertelzauberer"</code>, <code>"Vollzauberer"</code></td></tr></table>
+</section><section><h2 id="Vorteile.Magisch">Vorteile.Magisch (<a href="#Multivalue">Multivalue</a>)</h2><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>known</th><td>(<a href="#AstraleRegeneration">AstraleRegeneration</a>, <em>forbid</em>), (<a href="#Astralmacht">Astralmacht</a>, <em>forbid</em>), (<a href="#BegabungFuerMerkmal">BegabungFuerMerkmal</a>, <em>merge</em>), (<a href="#BegabungFuerRitual">BegabungFuerRitual</a>, <em>merge</em>), (<a href="#BegabungFuerZauber">BegabungFuerZauber</a>, <em>merge</em>), <code>"Eigeboren"</code>, <code>"Halbzauberer"</code>, (<a href="#Meisterhandwerk">Meisterhandwerk</a>, <em>merge</em>), (<a href="#UebernatuerlicheBegabung">UebernatuerlicheBegabung</a>, <em>merge</em>), <code>"Viertelzauberer"</code>, <code>"Vollzauberer"</code></td></tr></table>
 
 <p>Liste von magischen Vorteilen.</p><p>Ein einzelner oder eine Liste von Werten, die jeweils entweder den Typ String oder einen Typen in <i>known</i> haben.</p>
 
@@ -448,6 +448,15 @@ einzelnen Seiten beschrieben.</p>
 </table>
 
 <p>Astrale Regeneration I, II oder III</p>
+
+<h3 id="Astralmacht">Astralmacht (<a href="#Primitive">Primitive</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>inner</th><td>number</td></tr>
+<tr><th>optional</th><td>false</td></tr>
+<tr><th>decimals</th><td>0</td></tr>
+<tr><th>min</th><td>1</td></tr>
+<tr><th>max</th><td>6</td></tr>
+</table>
+
+<p>Astralmacht: Bonus von 1 AsP pro eingesetztem GP, höchstens 6. Wird auf der Frontseite als Wert hinter dem Kästchen angezeigt; die AE wird dadurch nicht verändert, der Bonus gehört in den Modifikator von Eigenschaften.AE.</p>
 
 <h3 id="BegabungFuerMerkmal">BegabungFuerMerkmal (<a href="#Multivalue">Multivalue</a>)</h3><p>Werte der Prototypenparameter:</p><table class="protoparam"><tr><th>known</th><td>(<a href="#Daemonisch">Daemonisch</a>, <em>merge</em>), (<a href="#Elementar">Elementar</a>, <em>merge</em>)</td></tr></table>
 

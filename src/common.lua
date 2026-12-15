@@ -301,6 +301,18 @@ function common.checkbox(checked)
   tex.sprint(checked and [[$\boxtimes$]] or [[$\square$]])
 end
 
+-- Kästchen mit Beschriftung und einem Wert auf einer Linie dahinter, z.B. "[x] Astralmacht _5_".
+-- Ist `value` nil, bleibt das Kästchen leer und die Linie frei zum Ausfüllen.
+function common.checkbox_mit_wert(value, label)
+  common.checkbox(value ~= nil)
+  tex.sprint(-2, " " .. label .. " ")
+  tex.sprint([[\underline{\makebox[0.5cm]{]])
+  if value ~= nil then
+    tex.sprint(-2, tostring(value))
+  end
+  tex.sprint([[}}]])
+end
+
 function common.checkboxlist(items)
   for i, item in ipairs(items) do
     if type(item[1]) == "table" then
