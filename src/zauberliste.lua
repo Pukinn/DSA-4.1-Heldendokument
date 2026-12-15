@@ -88,13 +88,55 @@ local function zeilen_pro_seite()
   return ist_quer() and ZEILEN_QUER or ZEILEN_HOCH
 end
 
--- Setzt die Längen \zlextra (Mehrbreite gegenüber dem Hochformat), \zlnamew und \zlmerkw.
+-- Die Spalte "Seite" erscheint nur, wenn mindestens ein Zauber eine Seitenzahl hat.
+local SEITE_BREITE = 0.7  -- cm, Breite der Spalte "Seite"
+local SEITE_PAD = 0.1552  -- cm, Platzbedarf der Spalte neben ihrer Breite (2 x tabcolsep + Trennlinie)
+local mit_seite = true
+
+local function hat_seitenzahl(z)
+  local seite = z.Seite
+  return seite ~= nil and seite ~= ""
+end
+
+local function irgendwo_seite()
+  for _, z in ipairs(data.Magie.Zauber) do
+    if hat_seitenzahl(z) then
+      return true
+    end
+  end
+  return false
+end
+
+-- Setzt die Längen \zlextra (Mehrbreite gegenüber dem Hochformat), \zlnamew und \zlmerkw sowie
+-- die Spaltendefinition \zlcols.
 -- Die Mehrbreite im Querformat geht je zur Hälfte an die Spalten Name und Merkmale.
+-- Entfällt die Spalte "Seite", bekommt der Name ihre Breite.
 function zauberliste.spalten(linewidth_sp)
+  mit_seite = irgendwo_seite()
   local extra_sp = linewidth_sp - tex.sp(BREITE_HOCH .. "cm")
   local extra = extra_sp / tex.sp("1cm")
+  local name = NAME_HOCH + extra / 2
+  local seitenspalte = [[y{]] .. SEITE_BREITE .. [[cm}|]]
+  if not mit_seite then
+    name = name + SEITE_BREITE + SEITE_PAD
+    seitenspalte = ""
+  end
   tex.sprint(string.format([[\global\zlextra=%dsp\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm]],
-    extra_sp, NAME_HOCH + extra / 2, MERKMALE_HOCH + extra / 2))
+    extra_sp, name, MERKMALE_HOCH + extra / 2))
+  tex.sprint([[\gdef\zlcols{]] .. seitenspalte
+    .. [[p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|y{0.65cm}|x{0.6cm}|p{\zlmerkw}|x{0.8cm}|x{0.55cm}}]])
+end
+
+-- Gibt die Kopfzeile der Tabelle aus (nach spalten).
+function zauberliste.kopf()
+  local spalten = {}
+  if mit_seite then
+    spalten[#spalten + 1] = {1, "c|", "Seite"}
+  end
+  for _, v in ipairs({"Name", {3, "c|", "Probe"}, {1, "c|", "ZfW"}, "Komp", "Merkmale", "Rep", "Lern"}) do
+    spalten[#spalten + 1] = v
+  end
+  common.header_row("scriptsize", "dsaSH", table.unpack(spalten))
 end
 
 -- Gibt die Zeilen der Seite `seite` (ab 1) aus.
@@ -109,12 +151,14 @@ function zauberliste.seite(start, n)
   for i=start,start+n-1 do
     local z = zauber[i]
     if z == nil then
-      for j=1,9 do
+      for j=1,(mit_seite and 9 or 8) do
         tex.sprint("&")
       end
     else
-      tex.sprint(-2, z.Seite)
-      tex.sprint("&")
+      if mit_seite then
+        tex.sprint(-2, z.Seite)
+        tex.sprint("&")
+      end
       tex.sprint(-2, z.Name)
       if #z.Spezialisierungen > 0 then
         local j = 1

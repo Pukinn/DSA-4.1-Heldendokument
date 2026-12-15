@@ -319,6 +319,11 @@ end
 --        of each via this list.
 --        if unnamed_to_named[i] is a string, that is the name to be used; if
 --        it's a table, the table's first value is used as name instead.
+--    unnamed_to_named_for: function(self, value)
+--        can optionally be defined together with unnamed_to_named. If it is,
+--        it is called with the table of given values and returns the list to
+--        be used instead of unnamed_to_named. This allows leading optional
+--        fields to be omitted in unnamed values.
 --    min_items, max_items: number
 --        can each optionally be defined when input_kind == "unnamed". Defines
 --        the minimal and maximal number of items that may be given.
@@ -383,15 +388,19 @@ function TypeClass:construct_instance(value)
   elseif type(value) == "table" and getmetatable(value) == nil then
     if #value > 0 then
       if self.input_kind == "named" then
-        if self.unnamed_to_named == nil then
+        local names = self.unnamed_to_named
+        if names ~= nil and self.unnamed_to_named_for ~= nil then
+          names = self:unnamed_to_named_for(value)
+        end
+        if names == nil then
           self:err("enthält unerwartete benamte Werte")
         else
           for i, v in ipairs(value) do
             d.context:push(" [" .. tostring(i) .. "]")
-            if i == #self.unnamed_to_named + 1 then
-              self:err("zu viele Werte: erwartete %d, bekam %d", #self.unnamed_to_named, #value)
-            elseif i <= #self.unnamed_to_named then
-              local item = self.unnamed_to_named[i]
+            if i == #names + 1 then
+              self:err("zu viele Werte: erwartete %d, bekam %d", #names, #value)
+            elseif i <= #names then
+              local item = names[i]
               if type(item) == "table" then
                 item = item[1]
               end
