@@ -81,10 +81,12 @@ local getter_map = {
     AU = function() return {"MU", "KO", "GE", div=2} end,
     AE = function()
       if data:has_asp() then
+        -- Astralmacht (1 AsP pro GP) wird zum Grundwert addiert und steht in der Formel hinter der Division
+        local plus = data.Vorteile.Magisch.Astralmacht
         if data.SF.Magisch.GefaessDerSterne then
-          return {"MU", "IN", "CH", "CH", div=2}
+          return {"MU", "IN", "CH", "CH", div=2, plus=plus}
         else
-          return {"MU", "IN", "CH", div=2}
+          return {"MU", "IN", "CH", div=2, plus=plus}
         end
       else
         return {"MU", "IN", "CH", div=2, disabled=true}
@@ -117,7 +119,11 @@ function getter_map:formula(name)
     end
     res = res .. v
   end
-  return res .. ")/" .. vals.div
+  res = res .. ")/" .. vals.div
+  if vals.plus then
+    res = res .. "+" .. vals.plus
+  end
+  return res
 end
 
 getter_map:reg("basic", "MU", "KL", "IN", "CH", "FF", "GE", "KO", "KK")
@@ -162,7 +168,7 @@ setmetatable(getter_map.calc, {
       end
       val = val + x
     end
-    val = val / div
+    val = val / div + (vals.plus or 0)
 
     if name == "INI" then
       val = val + data.eig.INI

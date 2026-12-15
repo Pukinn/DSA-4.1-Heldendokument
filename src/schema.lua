@@ -203,7 +203,7 @@ end
 
 schema.Vorteile.Magisch = d:singleton(d.Multivalue, {name = "Vorteile.Magisch", description = "Liste von magischen Vorteilen."}, String, {
   AstraleRegeneration = d.Primitive:def({name = "AstraleRegeneration", description = "Astrale Regeneration I, II oder III", label = "Astrale Regeneration"}, "number", false, 0, 1, 3),
-  Astralmacht = d.Primitive:def({name = "Astralmacht", description = "Astralmacht: Bonus von 1 AsP pro eingesetztem GP, höchstens 6. Wird auf der Frontseite als Wert hinter dem Kästchen angezeigt; die AE wird dadurch nicht verändert, der Bonus gehört in den Modifikator von Eigenschaften.AE.", label = "Astralmacht"}, "number", false, 0, 1, 6),
+  Astralmacht = d.Primitive:def({name = "Astralmacht", description = "Astralmacht: Bonus von 1 AsP pro eingesetztem GP, höchstens 6. Der Wert wird zum AE-Grundwert addiert und steht in der Formel der Astralenergie sowie hinter dem Kästchen auf der Frontseite. Er gehört daher nicht mehr in den Modifikator von Eigenschaften.AE.", label = "Astralmacht"}, "number", false, 0, 1, 6),
   Eigeboren = "Eigeboren",
   Viertelzauberer = "Viertelzauberer",
   Halbzauberer = "Halbzauberer",
