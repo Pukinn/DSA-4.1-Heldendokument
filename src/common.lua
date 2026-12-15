@@ -8,6 +8,50 @@ function common.p(fstr, ...)
   tex.sprint(string.format(string.gsub(fstr, "\n", ""), unpack({...})))
 end
 
+-- Probe eines Zaubers oder Rituals: bis zu drei Eigenschaften und ein optionaler Zusatz (z.B. "+MR").
+-- Liefert die Liste der Eigenschaften und den Zusatz (String, "" wenn keiner). Ist das Feld Probe angegeben,
+-- gilt jeder String darin, der keine Eigenschaft ist, als Zusatz. Sonst werden Probe1 bis Probe3 benutzt.
+local eigenschaften = {MU = true, KL = true, IN = true, CH = true, FF = true, GE = true, KO = true, KK = true, ["**"] = true}
+function common.probe(x)
+  local attrs, zusatz = {}, {}
+  local probe = x.Probe
+  if #probe > 0 then
+    for _, s in ipairs(probe) do
+      if eigenschaften[s] then
+        attrs[#attrs + 1] = s
+      else
+        zusatz[#zusatz + 1] = s
+      end
+    end
+  else
+    for i = 1, 3 do
+      local s = x["Probe" .. i]
+      if s ~= nil and s ~= "" then
+        attrs[#attrs + 1] = s
+      end
+    end
+  end
+  return attrs, table.concat(zusatz, " ")
+end
+
+-- Gibt den Inhalt einer Probe-Zelle aus: die Eigenschaften mit Punkten dazwischen (nur zwischen
+-- tatsächlich vorhandenen Eigenschaften), dahinter getrennt durch ein Leerzeichen der Zusatz.
+function common.probe_zelle(x)
+  local attrs, zusatz = common.probe(x)
+  for i, a in ipairs(attrs) do
+    if i > 1 then
+      tex.sprint([[\textbullet{}]])
+    end
+    tex.sprint(-2, a)
+  end
+  if zusatz ~= "" then
+    if #attrs > 0 then
+      tex.sprint(" ")
+    end
+    tex.sprint(-2, zusatz)
+  end
+end
+
 function common.row(output_funcs, ...)
   for i, s in ipairs({...}) do
     if i ~= 1 then

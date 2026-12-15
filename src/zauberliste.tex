@@ -35,9 +35,10 @@
         \setlength{\tabcolsep}{2pt}
         \normalfont\fontsize{8}{12}\selectfont
         \begin{dsaSheetBox}
-            % Breiten im Schriftkontext der Tabelle bestimmen (messen braucht die Schrift der Zellen)
+            % Breiten und Zeilenhöhen im Schriftkontext der Tabelle bestimmen (messen braucht die Schrift der Zellen)
             \directlua{zauberliste.messen()}%
             \directlua{zauberliste.spalten(\number\linewidth)}%
+            \directlua{zauberliste.hoehen()}%
             % nicematrix expandiert Makros im Spaltenpräambel nicht, daher \zlcols vorher expandieren
             \begingroup
             \expandafter\NiceTabular\expandafter{\zlcols}
@@ -53,6 +54,7 @@
             \vspace{3pt}
         \end{dsaSheetBox}
     \end{dsaCharacterSheet}
+    \directlua{zauberliste.weiter(#1)}%
 }
 
 \directlua{

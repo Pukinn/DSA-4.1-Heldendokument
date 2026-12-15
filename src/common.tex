@@ -19,6 +19,14 @@
 
 \newcommand{\dotsep}{\textbullet}
 
+% Trennpunkte zwischen Zellen (z.B. zwischen den Eigenschaften einer Probe) im Talentbogen. Sie werden nur
+% angezeigt, wenn der Zeilenanfang \global\dotsatrue bzw. \global\dotsbtrue gesetzt hat; sonst bleibt
+% ein unsichtbarer Platzhalter gleicher Breite (z.B. in leeren Zeilen).
+\newif\ifdotsa
+\newif\ifdotsb
+\newcommand{\dotsepa}{\ifdotsa\textbullet\else\hphantom{\textbullet}\fi}
+\newcommand{\dotsepb}{\ifdotsb\textbullet\else\hphantom{\textbullet}\fi}
+
 % small header
 \newcommand{\dsaSH}{\tiny\normalfont\bfseries}
 

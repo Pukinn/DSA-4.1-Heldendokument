@@ -110,6 +110,7 @@
 
 \newlength\dsaOldParindent
 \newlength\ritualnamew
+\newlength\ritualprobew
 \newlength\ritualwirkw
 \newlength\rituallen
 \newlength\ritualdauerw
@@ -121,6 +122,11 @@
 \newlength\zlwirkw
 \newdimen\zlmess
 \newdimen\zlmesstmp
+\newdimen\zlbul
+\newdimen\zlprobemin
+\newdimen\zlprobemax
+\newdimen\zlprobemess
+\newbox\zlbox
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer
 \newif\ifdsaquerseite

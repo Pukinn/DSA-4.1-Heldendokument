@@ -220,7 +220,7 @@ function gruppe.spec(self, name)
     return "Sonderfertigkeiten (außer Kampf)", nil, 1, 0, 1, "", ""
   elseif name == "Kampf" then
     return "Kampftechniken", nil, 3, 4.542, 7,
-        [[Ix{0.4cm}Ix{1cm}Ix{0.65cm}@{\dotsep}x{0.65cm}Iy{0.55cm}@{\hskip 0.1cm}]],
+        [[Ix{0.4cm}Ix{1cm}Ix{0.65cm}@{\dotsepa}x{0.65cm}Iy{0.55cm}@{\hskip 0.1cm}]],
         [[& \Th{BE} & \Th{AT} & \Th{PA} & \multicolumn{1}{c}{\Th{TaW}}]]
   elseif name == "SprachenUndSchriften" then
     return "Sprachen & Schriften", nil, 3, 6.245, 5,
@@ -230,16 +230,32 @@ function gruppe.spec(self, name)
   local spalte = data:tgruppe_schwierigkeit(name)
   if name == "Koerper" then
     return "Körperliche Talente", spalte, 5, 4.6, 7,
-        [[Ix{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}Ix{1.0cm}Iy{0.55cm}@{\hskip 0.1cm}]],
+        [[Ix{0.55cm}@{\dotsepa}x{0.55cm}@{\dotsepb}x{0.55cm}Ix{1.0cm}Iy{0.55cm}@{\hskip 0.1cm}]],
         [[& \Th{BE} & \multicolumn{1}{c}{\Th{TaW}}]]
   else
     return self.labels[name], spalte, 5, 5.92, 6,
-        [[Ix{0.5cm}@{\dotsep}x{0.5cm}@{\dotsep}x{0.5cm}Iy{0.55cm}@{\hskip 0.1cm}]],
+        [[Ix{0.5cm}@{\dotsepa}x{0.5cm}@{\dotsepb}x{0.5cm}Iy{0.55cm}@{\hskip 0.1cm}]],
         [[& \multicolumn{1}{c}{\Th{TaW}}]]
   end
 end
 
 local talentbogen = {}
+
+-- Liefert TeX-Code, der die Trennpunkte zwischen den Zellen einer Talentzeile (z.B. zwischen den
+-- Eigenschaften der Probe) ein- oder ausschaltet. Ein Punkt erscheint nur zwischen zwei vorhandenen Werten.
+function talent.punkte(gruppenname, v)
+  local function da(x)
+    return type(x) == "string" and x ~= "" or type(x) == "number"
+  end
+  local a, b = false, false
+  if gruppenname == "Kampf" then
+    a = getmetatable(v).name == "Nah" and da(v.AT) and da(data.PA(v))
+  elseif gruppenname ~= "Sonderfertigkeiten" and gruppenname ~= "SprachenUndSchriften" then
+    a = da(v[2]) and da(v[3])
+    b = da(v[3]) and da(v[4])
+  end
+  return string.format([[\global\dots%s\global\dots%s]], a and "atrue" or "afalse", b and "btrue" or "bfalse")
+end
 
 function gruppe.render(self, g, start_white)
   local name = getmetatable(g).name
@@ -284,10 +300,12 @@ function gruppe.render(self, g, start_white)
   tex.sprint([[\\ \hline]])
 
   for i, v in ipairs(data.Talente[name]) do
+    tex.sprint(talent.punkte(name, v))
     talent.render(v)
     tex.sprint([[\\ \hline]])
   end
   for i = talentbogen.rows_to_be_rendered(data.Talente[name]) + 1, g do
+    tex.sprint([[\global\dotsafalse\global\dotsbfalse]])
     for j=2,num_items do
       tex.sprint("&")
     end

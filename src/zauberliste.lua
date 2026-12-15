@@ -120,7 +120,15 @@ local NAME_MAX_QUER = 1.2 * NAME_BASIS_QUER
 local MERKMALE_ANTEIL_QUER = 0.4
 local WIRKUNG_PAD = 0.1552 -- cm, Platzbedarf der Spalte neben ihrer Breite (2 x tabcolsep + Trennlinie)
 local NAME_RESERVE = 0.5   -- pt, kleine Reserve, damit der längste Name sicher nicht umbricht
+-- Die Probenspalte ersetzt die frühere Gruppe aus drei Zellen à 0,55 cm mit zwei Punkten dazwischen.
+-- Sie wächst bis zur Breite von "XX•XX•XX +Mod." mit dem breitesten Eintrag und ist nie schmaler als vorher.
+local PROBE_BASIS = 1.65   -- cm, drei Zellen (ohne die Breite der beiden Punkte)
+local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 local mit_wirkung = false
+
+-- Breiten der Spalten in cm (von spalten gesetzt) und Höhe jedes Zaubers in Textzeilen (von hoehen gemessen)
+local breiten = {}
+local zeilenhoehen = {}
 
 -- Setzt die Länge \zlextra (Mehrbreite gegenüber dem Hochformat).
 function zauberliste.extra(linewidth_sp)
@@ -157,33 +165,44 @@ local function name_zeilen(z)
   return zeilen
 end
 
--- Misst die Breite des breitesten Namens (inklusive Spezialisierungen und Hauszauber-Symbol) in der Schrift
--- der Tabelle und legt sie in \zlmess ab. Nur im Querformat nötig. Muss im Schriftkontext der Tabelle
--- aufgerufen werden; das Ergebnis steht erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
+-- Misst in der Schrift der Tabelle die Breite des breitesten Namens (inklusive Spezialisierungen und
+-- Hauszauber-Symbol, nur im Querformat) in \zlmess, die des breitesten Probe-Eintrags in \zlprobemess sowie
+-- die Referenzbreiten der Probe "XX•XX•XX" (\zlprobemin) und "XX•XX•XX +Mod." (\zlprobemax) und die Breite
+-- eines Punktes (\zlbul). Muss im Schriftkontext der Tabelle aufgerufen werden; die Ergebnisse stehen erst
+-- nach dem Ende des \directlua-Aufrufs zur Verfügung.
 function zauberliste.messen()
-  if not ist_quer() then return end
-  tex.sprint([[\zlmess=0pt ]])
+  tex.sprint([[\settowidth{\zlbul}{\textbullet}]])
+  tex.sprint([[\settowidth{\zlprobemin}{XX\textbullet{}XX\textbullet{}XX}]])
+  tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\zlprobemess=0pt \zlmess=0pt ]])
   for _, z in ipairs(data.Magie.Zauber) do
-    local zeilen = name_zeilen(z)
-    for i, zeile in ipairs(zeilen) do
-      tex.sprint([[\settowidth{\zlmesstmp}{]])
-      tex.sprint(-2, zeile)
-      if i == #zeilen and z.Hauszauber then
-        tex.sprint([[ \faHome]])
+    tex.sprint([[\settowidth{\zlmesstmp}{]])
+    common.probe_zelle(z)
+    tex.sprint([[}\ifdim\zlmesstmp>\zlprobemess \zlprobemess=\zlmesstmp\fi]])
+    if ist_quer() then
+      local zeilen = name_zeilen(z)
+      for i, zeile in ipairs(zeilen) do
+        tex.sprint([[\settowidth{\zlmesstmp}{]])
+        tex.sprint(-2, zeile)
+        if i == #zeilen and z.Hauszauber then
+          tex.sprint([[ \faHome]])
+        end
+        tex.sprint([[}\ifdim\zlmesstmp>\zlmess \zlmess=\zlmesstmp\fi]])
       end
-      tex.sprint([[}\ifdim\zlmesstmp>\zlmess \zlmess=\zlmesstmp\fi]])
     end
   end
 end
 
--- Setzt die Längen \zlnamew, \zlmerkw und \zlwirkw sowie die Spaltendefinition \zlcols.
+-- Setzt die Spaltendefinition \zlcols und merkt sich die Breiten.
 -- Entfällt die Spalte "Seite", bekommt der Name ihre Breite.
+-- Die Probenspalte wächst mit ihrem breitesten Eintrag; die zusätzliche Breite geht im Hochformat vom
+-- Namen ab, im Querformat von der Wirkung.
 -- Im Querformat werden Name und Merkmale verkleinert und die frei werdende Breite geht an die Wirkung.
 -- Muss nach zauberliste.messen() aufgerufen werden.
 function zauberliste.spalten(linewidth_sp)
   mit_seite = irgendwo_seite()
   mit_wirkung = ist_quer()
-  local extra = (linewidth_sp - tex.sp(BREITE_HOCH .. "cm")) / tex.sp("1cm")
+  local cm = tex.sp("1cm")
+  local extra = (linewidth_sp - tex.sp(BREITE_HOCH .. "cm")) / cm
   local name = NAME_HOCH + extra / 2
   local merkmale = MERKMALE_HOCH + extra / 2 - UEBERSTAND
   local seitenspalte = [[y{]] .. SEITE_BREITE .. [[cm}|]]
@@ -191,22 +210,30 @@ function zauberliste.spalten(linewidth_sp)
     name = name + SEITE_BREITE + SEITE_PAD
     seitenspalte = ""
   end
-  local wirkungsspalte = ""
+
+  local probe_alt = PROBE_BASIS + 2 * tex.dimen.zlbul / cm
+  local probe_min = math.max(probe_alt, tex.dimen.zlprobemin / cm)
+  local probe_max = math.max(probe_min, tex.dimen.zlprobemax / cm)
+  local probe_gemessen = (tex.dimen.zlprobemess + PROBE_RESERVE * 65536) / cm
+  local probe = math.max(probe_min, math.min(probe_max, probe_gemessen))
+  local mehr = probe - probe_alt
+
   local wirkung = 0
+  local wirkungsspalte = ""
   if mit_wirkung then
-    local gesamt = name + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD
-    local gemessen = (tex.dimen.zlmess + NAME_RESERVE * 65536) / tex.sp("1cm")
+    local gesamt = name + merkmale * (1 - MERKMALE_ANTEIL_QUER) - WIRKUNG_PAD - mehr
+    local gemessen = (tex.dimen.zlmess + NAME_RESERVE * 65536) / cm
     local neu = math.max(name * NAME_MIN_QUER, math.min(name * NAME_MAX_QUER, gemessen))
     wirkung = gesamt - neu
     name = neu
     merkmale = merkmale * MERKMALE_ANTEIL_QUER
-    wirkungsspalte = [[p{\zlwirkw}|]]
+    wirkungsspalte = string.format([[p{%.5fcm}|]], wirkung)
+  else
+    name = name - mehr
   end
-  tex.sprint(string.format([[\global\zlnamew=%.5fcm\global\zlmerkw=%.5fcm\global\zlwirkw=%.5fcm]],
-    name, merkmale, wirkung))
-  tex.sprint([[\gdef\zlcols{]] .. seitenspalte
-    .. [[p{\zlnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|x{0.65cm}|x{0.6cm}|]] .. wirkungsspalte
-    .. [[p{\zlmerkw}|x{0.8cm}|x{0.55cm}}]])
+  breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale}
+  tex.sprint(string.format([[\gdef\zlcols{%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|%sp{%.5fcm}|x{0.8cm}|x{0.55cm}}]],
+    seitenspalte, name, probe, wirkungsspalte, merkmale))
 end
 
 -- Gibt die Kopfzeile der Tabelle aus (nach spalten).
@@ -215,7 +242,7 @@ function zauberliste.kopf()
   if mit_seite then
     spalten[#spalten + 1] = {1, "c|", "Seite"}
   end
-  for _, v in ipairs({"Name", {3, "c|", "Probe"}, {1, "c|", "ZfW"}, "Komp"}) do
+  for _, v in ipairs({"Name", {1, "c|", "Probe"}, {1, "c|", "ZfW"}, "Komp"}) do
     spalten[#spalten + 1] = v
   end
   if mit_wirkung then
@@ -227,52 +254,8 @@ function zauberliste.kopf()
   common.header_row("scriptsize", "dsaSH", table.unpack(spalten))
 end
 
--- Gibt die Zeilen der Seite `seite` (ab 1) aus.
--- Anzahl der Textzeilen, die ein Zauber in der Tabelle hoch ist.
--- Nur die Wirkung im Querformat kann mehrzeilig sein.
-local function hoehe(z)
-  if ist_quer() then
-    return math.max(1, #z.Wirkung)
-  end
-  return 1
-end
-
--- Teilt die Zauber auf die Seiten auf. Eine Seite fasst zeilen_pro_seite() Textzeilen;
--- mehrzeilige Zauber belegen entsprechend mehr davon.
--- Gibt eine Liste von {erste = , letzte = , hoehe = } zurück (Index der Zauber, belegte Zeilen).
-local function seitenaufteilung()
-  local pro_seite = zeilen_pro_seite()
-  local seiten = {}
-  local aktuell
-  for i, z in ipairs(data.Magie.Zauber) do
-    local h = hoehe(z)
-    if aktuell == nil or aktuell.hoehe + h > pro_seite then
-      aktuell = {erste = i, letzte = i - 1, hoehe = 0}
-      seiten[#seiten + 1] = aktuell
-    end
-    aktuell.letzte = i
-    aktuell.hoehe = aktuell.hoehe + h
-  end
-  return seiten
-end
-
--- Gibt die Zeilen der Seite `seite` (ab 1) aus.
-function zauberliste.seite_nr(seite)
-  local s = seitenaufteilung()[seite] or {erste = 1, letzte = 0, hoehe = 0}
-  zauberliste.seite(s.erste, s.letzte, zeilen_pro_seite() - s.hoehe)
-end
-
-local function leere_zeile()
-  for j=1,(mit_seite and 9 or 8) + (mit_wirkung and 1 or 0) do
-    tex.sprint("&")
-  end
-end
-
-local function zauberzeile(z)
-  if mit_seite then
-    tex.sprint(-2, z.Seite)
-    tex.sprint("&")
-  end
+-- Inhalte der Zellen, die mehrzeilig werden können
+local function zelle_name(z)
   tex.sprint(-2, z.Name)
   if #z.Spezialisierungen > 0 then
     local j = 1
@@ -299,21 +282,19 @@ local function zauberzeile(z)
   if z.Hauszauber then
     tex.sprint([[\hfill\faHome]])
   end
-  tex.sprint("&")
-  for j=3,7 do
-    tex.sprint(-2, z[j])
-    tex.sprint("&")
-  end
-  if mit_wirkung then
-    -- jeder Eintrag der Wirkung ist eine eigene Zeile
-    for j, zeile in ipairs(z.Wirkung) do
-      if j > 1 then
-        tex.sprint([[\newline]])
-      end
-      tex.sprint(-2, zeile)
+end
+
+local function zelle_wirkung(z)
+  -- jeder Eintrag der Wirkung ist eine eigene Zeile
+  for j, zeile in ipairs(z.Wirkung) do
+    if j > 1 then
+      tex.sprint([[\newline]])
     end
-    tex.sprint("&")
+    tex.sprint(-2, zeile)
   end
+end
+
+local function zelle_merkmale(z)
   local first = true
   for j, m in ipairs(z.Merkmale) do
     if first then
@@ -337,6 +318,91 @@ local function zauberzeile(z)
       tex.sprint(-2, merkmale.kurz(m))
     end
   end
+end
+
+-- Misst für jeden Zauber, wie viele Textzeilen seine mehrzeiligen Zellen (Name, Probe, Wirkung, Merkmale)
+-- bei den aktuellen Spaltenbreiten belegen; die Zeile ist so hoch wie die höchste dieser Zellen.
+-- Muss nach zauberliste.spalten() im Schriftkontext der Tabelle aufgerufen werden; die Ergebnisse stehen
+-- erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
+function zauberliste.hoehen()
+  zeilenhoehen = {}
+  local function messen(i, breite, zentriert, zelle)
+    tex.sprint(string.format([[\setbox\zlbox\vbox{\hsize=%.5fcm\parindent=0pt %s\noindent ]],
+      breite, zentriert and [[\centering]] or ""))
+    zelle()
+    tex.sprint(string.format([[\par\directlua{zauberliste.hoehe_setzen(%d,\the\prevgraf)}}]], i))
+  end
+  for i, z in ipairs(data.Magie.Zauber) do
+    messen(i, breiten.name, false, function() zelle_name(z) end)
+    messen(i, breiten.probe, true, function() common.probe_zelle(z) end)
+    messen(i, breiten.merkmale, false, function() zelle_merkmale(z) end)
+    if mit_wirkung then
+      messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
+    end
+  end
+end
+
+function zauberliste.hoehe_setzen(i, zeilen)
+  zeilenhoehen[i] = math.max(zeilenhoehen[i] or 1, zeilen)
+end
+
+-- Teilt die Zauber auf die Seiten auf. Eine Seite fasst zeilen_pro_seite() Textzeilen;
+-- mehrzeilige Zauber belegen entsprechend mehr davon.
+-- Gibt eine Liste von {erste = , letzte = , hoehe = } zurück (Index der Zauber, belegte Zeilen).
+local function seitenaufteilung()
+  local pro_seite = zeilen_pro_seite()
+  local seiten = {}
+  local aktuell
+  for i, _ in ipairs(data.Magie.Zauber) do
+    local h = zeilenhoehen[i] or 1
+    if aktuell == nil or aktuell.hoehe + h > pro_seite then
+      aktuell = {erste = i, letzte = i - 1, hoehe = 0}
+      seiten[#seiten + 1] = aktuell
+    end
+    aktuell.letzte = i
+    aktuell.hoehe = aktuell.hoehe + h
+  end
+  return seiten
+end
+
+-- Gibt die Zeilen der Seite `seite` (ab 1) aus.
+function zauberliste.seite_nr(seite)
+  local s = seitenaufteilung()[seite] or {erste = 1, letzte = 0, hoehe = 0}
+  zauberliste.seite(s.erste, s.letzte, zeilen_pro_seite() - s.hoehe)
+end
+
+-- Erzeugt die Seite nach `seite`, falls es eine gibt. Die Aufteilung hängt von den gemessenen Zeilenhöhen ab,
+-- die erst im Schriftkontext der Tabelle bekannt sind; daher werden die Seiten nacheinander erzeugt.
+function zauberliste.weiter(seite)
+  if #seitenaufteilung() > seite then
+    tex.print(string.format([[\Zauberliste{%d}]], seite + 1))
+  end
+end
+
+local function leere_zeile()
+  for j=1,6 + (mit_seite and 1 or 0) + (mit_wirkung and 1 or 0) do
+    tex.sprint("&")
+  end
+end
+
+local function zauberzeile(z)
+  if mit_seite then
+    tex.sprint(-2, z.Seite)
+    tex.sprint("&")
+  end
+  zelle_name(z)
+  tex.sprint("&")
+  common.probe_zelle(z)
+  tex.sprint("&")
+  tex.sprint(-2, z.ZfW)
+  tex.sprint("&")
+  tex.sprint(-2, z.Komplexitaet)
+  tex.sprint("&")
+  if mit_wirkung then
+    zelle_wirkung(z)
+    tex.sprint("&")
+  end
+  zelle_merkmale(z)
   tex.sprint("&")
   tex.sprint(-2, z.Repraesentation)
   tex.sprint("&")
@@ -364,12 +430,10 @@ function zauberliste.seite(erste, letzte, leer)
   end
 end
 
+-- Erzeugt die erste Seite; weitere folgen über zauberliste.weiter.
 function zauberliste.render()
-  local seiten = math.max(1, #seitenaufteilung())
-  for nr=1,seiten do
-    tex.print(string.format([[\Zauberliste{%d}]], nr))
-    tex.print("")
-  end
+  tex.print([[\Zauberliste{1}]])
+  tex.print("")
 end
 
 function zauberliste.quer()

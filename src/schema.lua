@@ -724,25 +724,52 @@ local function merkmale(name, doc)
 end
 
 local Repraesentation = d.Matching:def({name = "Repraesentation", description = "Name einer Repräsentation."}, "Ach", "Alh", "Bor", "Dru", "Dra", "Elf", "Fee", "Geo", "Gro", "Gül", "Kob", "Kop", "Hex", "Mag", "Mud", "Nac", "Srl", "Sch")
-local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Dauer ist die Ritualdauer. Die optionalen Felder Wirkungsdauer, Reichweite und Technik stehen hinten und werden daher benannt angegeben; ihre Spalten erscheinen auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual einen Wert hat. Die Technik-Spalte steht ganz hinten und ist so breit wie ihr längster Eintrag, höchstens 2,5 mal so breit wie die Kosten-Spalte."},
+local Probe = d.Multivalue:def({name = "Probe", description = "Probe eines Zaubers oder Rituals als Liste von Strings: bis zu drei Eigenschaften (MU, KL, IN, CH, FF, GE, KO, KK) und ein optionaler Zusatz wie \"+MR\". Jeder String, der keine Eigenschaft ist, gilt als Zusatz. Alle Teile sind optional. Die Liste steht entweder benannt (Probe = {...}) oder unbenannt direkt hinter dem Namen und ersetzt dann die drei einzelnen Eigenschaften (die alte Schreibweise mit drei Strings bleibt gültig)."}, String)
+local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Dauer ist die Ritualdauer. Die optionalen Felder Wirkungsdauer, Reichweite und Technik stehen hinten und werden daher benannt angegeben; ihre Spalten erscheinen auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual einen Wert hat. Die Technik-Spalte steht ganz hinten und ist so breit wie ihr längster Eintrag, höchstens 2,5 mal so breit wie die Kosten-Spalte."},
   {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"Dauer", String, ""}, {"Kosten", String, ""},
-  {"Wirkung", String, ""}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""})
+  {"Wirkung", String, ""}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""},
+  {"Probe", Probe, {}})
+-- Neue Schreibweise: steht direkt hinter dem Namen eine Tabelle, ist das die Probe und ersetzt Probe1 bis Probe3.
+function Ritual:unnamed_to_named_for(value)
+  local names = {"Name"}
+  if type(value[2]) == "table" then
+    names[2] = "Probe"
+  else
+    for i = 2, 4 do names[i] = self.fields[i][1] end
+  end
+  for i = 5, #self.fields - 1 do names[#names + 1] = self.fields[i][1] end
+  return names
+end
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
 local ZauberWirkung = d.Multivalue:def({name = "ZauberWirkung", description = "Wirkung eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
-local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Das optionale, benannte Feld Wirkung steht hinten und wird nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten Komp und Merkmale. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
-  {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig}, {"Probe2", BasisEig},
-  {"Probe3", BasisEig}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
+local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Das optionale, benannte Feld Wirkung steht hinten und wird nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten Komp und Merkmale. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
+  {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
+  {"Probe3", BasisEig, ""}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
   {"Merkmale", Merkmale, {}}, {"Repraesentation", Repraesentation, ""},
   {"Hauszauber", schema.Boolean, false}, {"Spezialisierungen", Spezialisierungen, {}},
-  {"Wirkung", ZauberWirkung, {}})
+  {"Wirkung", ZauberWirkung, {}}, {"Probe", Probe, {}})
 -- Seitenzahl ist optional: beginnt der Eintrag mit einem Namen (String), wird das Feld "Seite" übersprungen.
+-- Neue Schreibweise der Probe: steht direkt hinter dem Namen eine Tabelle, ist das die Probe
+-- und ersetzt Probe1 bis Probe3.
 function Zauber:unnamed_to_named_for(value)
+  local names = {}
+  local name_idx = 1
   if type(value[1]) == "string" then
-    return {table.unpack(self.fields, 2)}
+    -- keine Seitenzahl
+  else
+    names[1] = "Seite"
+    name_idx = 2
   end
-  return self.fields
+  names[#names + 1] = "Name"
+  if type(value[name_idx + 1]) == "table" then
+    names[#names + 1] = "Probe"
+  else
+    for i = 3, 5 do names[#names + 1] = self.fields[i][1] end
+  end
+  for i = 6, #self.fields - 1 do names[#names + 1] = self.fields[i][1] end
+  return names
 end
 
 schema.Magie = {
@@ -760,6 +787,8 @@ function schema.Magie.Rituale.example(printer)
   {"Kraftfokus"},
   {"Hammer des Magus", "MU", "CH", "KK", "3 AsP"},
   {"Seil des Adepten", Kosten = "1 AsP"},
+  -- Probe in der neuen Schreibweise: Eigenschaften und ein optionaler Zusatz in einer Tabelle direkt hinter dem Namen
+  {"Weihe des Dolches", {"MU", "IN", "CH", "+1 pro 10 Meilen"}, "1 SR", "5 AsP"},
   {"Schutzkreis", Dauer = "1 Std.", Wirkungsdauer = "1 Tag", Reichweite = "Berührung", Technik = "Zeichen"},
 }]])
 end
@@ -786,6 +815,8 @@ function schema.Magie.Zauber.example(printer)
   {41,  "Beherrschung brechen",      "KL", "IN", "CH", 10, "D", {"Antimagie", "Herrschaft"}, "Mag", Spezialisierungen={"Erzwingen"}},
   {187, "Nebelwand und Morgendunst", "KL", "FF", "KO", 10, "C", {"Umwelt", Elementar {"Luft", "Wasser"}}, "Mag"},
   {"Pentagramma",                    "MU", "MU", "CH", 4,  "D", {"Antimagie", "Beschwörung", Daemonisch {}, "Geisterwesen"}, "Mag"},
+  -- Probe in der neuen Schreibweise: Eigenschaften und ein optionaler Zusatz in einer Tabelle direkt hinter dem Namen
+  {"Odem Arcanum",                   {"KL", "IN", "IN", "+Mod."}, 10, "C", {"Hellsicht"}, "Mag"},
   -- Wirkung: ein String oder mehrere Strings (je eine Zeile); nur auf der Zauberliste im Querformat.
   {"Atemnot", "MU", "KO", "KK", 9, "C", {"Eigenschaften"}, "Dru", Wirkung = {"Kehle wird zugeschnürt", "ZfP* Erschöpfung"}},
   {"Fulminictus", "KL", "KO", "KK", 7, "D", {"Schaden"}, "Mag", Wirkung = "Schaden: ZfP* TP(A)"},

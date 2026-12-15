@@ -79,6 +79,26 @@ local function spaltenbreite_messen(laenge, kopf, rituale, anzahl, index, max_cm
     [[\addtolength{%s}{0.5pt}\ifdim%s>%.5fcm %s=%.5fcm\fi]], laenge, laenge, max_cm, laenge, max_cm))
 end
 
+-- Die Probenspalte ersetzt die frühere Gruppe aus drei Zellen à 0,55 cm mit zwei Punkten dazwischen.
+-- Sie wächst bis zur Breite von "XX•XX•XX +Mod." mit dem breitesten Eintrag und ist nie schmaler als vorher.
+-- Legt die Breite in \ritualprobew ab.
+local RIT_PROBE_BASIS = 1.65  -- cm, drei Zellen (ohne die Breite der beiden Punkte)
+local function probenbreite_messen(rituale, anzahl)
+  tex.sprint([[\settowidth{\zlbul}{\textbullet}]])
+  tex.sprint([[\settowidth{\zlprobemin}{XX\textbullet{}XX\textbullet{}XX}]])
+  tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\ritualprobew=0pt ]])
+  for i = 1, anzahl do
+    tex.sprint([[\settowidth{\rituallen}{]])
+    common.probe_zelle(rituale[i])
+    tex.sprint([[}\ifdim\rituallen>\ritualprobew \ritualprobew=\rituallen\fi]])
+  end
+  tex.sprint([[\addtolength{\ritualprobew}{0.5pt}]])
+  tex.sprint([[\ifdim\ritualprobew>\zlprobemax \ritualprobew=\zlprobemax\fi]])
+  tex.sprint([[\ifdim\ritualprobew<\zlprobemin \ritualprobew=\zlprobemin\fi]])
+  tex.sprint(string.format([[\ifdim\ritualprobew<\dimexpr %.5fcm+2\zlbul\relax \ritualprobew=\dimexpr %.5fcm+2\zlbul\relax\fi]],
+    RIT_PROBE_BASIS, RIT_PROBE_BASIS))
+end
+
 -- Setzt die Spaltendefinition \ritualcols, die Kopfzellen-Makros und die Längen \ritualnamew
 -- (Name), \ritualtechw (Technik) und \ritualwirkw (Wirkung / Anmerkung).
 --  * Name: so breit wie der längste angezeigte Name (höchstens RIT_NAME_MAX).
@@ -97,6 +117,7 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   ritual_mit_technik = irgendwo_belegt(rituale, anzahl, RIT_TECHNIK)
 
   spaltenbreite_messen([[\ritualnamew]], "Ritualname", rituale, anzahl, 1, RIT_NAME_MAX)
+  probenbreite_messen(rituale, anzahl)
   if ritual_mit_technik then
     spaltenbreite_messen([[\ritualtechw]], "Technik", rituale, anzahl, RIT_TECHNIK, RIT_TECHNIK_MAX)
   end
@@ -123,31 +144,66 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
 
   -- Breite der Wirkung = übrige Breite - Name (- Technik)
   if ritual_mit_technik then
-    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualtechw-%.5fcm\relax]], total, RIT_SPALTE_PAD))
+    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualtechw-%.5fcm-\ritualprobew+%.5fcm+2\zlbul\relax]], total, RIT_SPALTE_PAD, RIT_PROBE_BASIS))
     techspalte = [[|p{\ritualtechw}]]
     techkopf = [[& \scriptsize\textbf{Technik}]]
   else
-    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew\relax]], total))
+    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualprobew+%.5fcm+2\zlbul\relax]], total, RIT_PROBE_BASIS))
   end
 
-  tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{0.55cm}@{\dotsep}x{0.55cm}@{\dotsep}x{0.55cm}|x{\ritualdauerw}]]
+  tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{\ritualprobew}|x{\ritualdauerw}]]
     .. dauerspalten .. [[|x{2cm}]] .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. "}")
   tex.sprint([[\def\ritualwdkopf{]] .. wdkopf .. [[}\def\ritualreichkopf{]] .. reichkopf
     .. [[}\def\ritualtechkopf{]] .. techkopf .. [[}]])
 end
 
--- Gibt die Zeilen der Ritualtabelle aus (nach ritual_spalten).
+-- Höhe jedes Rituals in Textzeilen (von ritual_hoehen gemessen)
+local ritual_hoehen_tab = {}
+
+-- Misst für jedes angezeigte Ritual, wie viele Textzeilen seine mehrzeiligen Zellen (Name, Probe, Wirkung,
+-- Technik) bei den aktuellen Spaltenbreiten belegen; die Zeile ist so hoch wie die höchste dieser Zellen.
+-- Muss nach ritual_spalten im Schriftkontext der Tabelle aufgerufen werden; die Ergebnisse stehen erst
+-- nach dem Ende des \directlua-Aufrufs zur Verfügung.
+function zauberdokument.ritual_hoehen(num_rows)
+  ritual_hoehen_tab = {}
+  local rituale = data.Magie.Rituale
+  local function messen(i, breite, zentriert, zelle)
+    tex.sprint([[\setbox\zlbox\vbox{\hsize=]] .. breite .. [[\parindent=0pt ]] .. (zentriert and [[\centering]] or "") .. [[\noindent ]])
+    zelle()
+    tex.sprint(string.format([[\par\directlua{zauberdokument.ritual_hoehe_setzen(%d,\the\prevgraf)}}]], i))
+  end
+  for i = 1, math.min(num_rows, #rituale) do
+    local r = rituale[i]
+    messen(i, [[\ritualnamew]], false, function() tex.sprint(-2, r[1]) end)
+    messen(i, [[\ritualprobew]], true, function() common.probe_zelle(r) end)
+    messen(i, [[\ritualwirkw]], false, function() tex.sprint(-2, r[7]) end)
+    if ritual_mit_technik then
+      messen(i, [[\ritualtechw]], false, function() tex.sprint(-2, r[RIT_TECHNIK]) end)
+    end
+  end
+end
+
+function zauberdokument.ritual_hoehe_setzen(i, zeilen)
+  ritual_hoehen_tab[i] = math.max(ritual_hoehen_tab[i] or 1, zeilen)
+end
+
+-- Gibt die Zeilen der Ritualtabelle aus (nach ritual_spalten und ritual_hoehen). Mehrzeilige Rituale
+-- belegen mehrere der num_rows Textzeilen; der Rest wird mit leeren Zeilen aufgefüllt.
 function zauberdokument.ritual_zeilen(num_rows)
-  local anzahl_spalten = 7
+  local anzahl_spalten = 5
   if ritual_mit_wirkungsdauer then anzahl_spalten = anzahl_spalten + 1 end
   if ritual_mit_reichweite then anzahl_spalten = anzahl_spalten + 1 end
   if ritual_mit_technik then anzahl_spalten = anzahl_spalten + 1 end
 
   local zeilen = {}
+  local belegt = 0
   for i, r in ipairs(data.Magie.Rituale) do
-    -- Reihenfolge: Name, Proben, Dauer, [WD], Kosten, [Reichweite], Wirkung, [Technik]
-    local z = {r[1], r[2], r[3], r[4], r[5]}
-    local n = 5
+    local h = ritual_hoehen_tab[i] or 1
+    if belegt + h > num_rows then break end
+    belegt = belegt + h
+    -- Reihenfolge: Name, Probe, Dauer, [WD], Kosten, [Reichweite], Wirkung, [Technik]
+    local z = {r[1], r, r[5]}
+    local n = 3
     local function add(v) n = n + 1; z[n] = v end
     if ritual_mit_wirkungsdauer then add(r[RIT_WIRKUNGSDAUER]) end
     add(r[6])
@@ -156,7 +212,8 @@ function zauberdokument.ritual_zeilen(num_rows)
     if ritual_mit_technik then add(r[RIT_TECHNIK]) end
     zeilen[i] = z
   end
-  common.inner_rows(zeilen, anzahl_spalten, num_rows)
+  local ausgabe = {[2] = function(r) common.probe_zelle(r) end}
+  common.inner_rows(zeilen, anzahl_spalten, #zeilen + math.max(0, num_rows - belegt), ausgabe)
 end
 
 return zauberdokument
