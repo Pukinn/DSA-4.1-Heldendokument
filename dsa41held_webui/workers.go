@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"log"
 	"os"
@@ -49,6 +51,29 @@ func wsHandler(c *websocket.Conn) {
 	}
 }
 
+// Höchstgröße einer hochgeladenen Datei
+const maxUpload = 64 << 20
+
+// readChunk liest ein Datenpaket: 4 Byte Länge (big endian), danach so viele Bytes Inhalt.
+// Der Browser teilt große Nachrichten auf mehrere Websocket-Frames auf. Message.Receive behandelt jeden Frame
+// als eigene Nachricht und würde nur den ersten Teil einer Datei liefern. Conn.Read dagegen liefert die Daten
+// aller Frames als fortlaufenden Strom, unabhängig davon, wie sie aufgeteilt wurden.
+func readChunk(c *websocket.Conn) ([]byte, error) {
+	var header [4]byte
+	if _, err := io.ReadFull(c, header[:]); err != nil {
+		return nil, err
+	}
+	size := binary.BigEndian.Uint32(header[:])
+	if size > maxUpload {
+		return nil, fmt.Errorf("Datei zu groß (%d Bytes)", size)
+	}
+	data := make([]byte, size)
+	if _, err := io.ReadFull(c, data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
 func sendWithStatus(c *websocket.Conn, status byte, content []byte) {
 	content = append(content, status)
 	if err := websocket.Message.Send(c, content); err != nil {
@@ -83,15 +108,15 @@ func (w *Worker) buildPdf(c *websocket.Conn) {
 		imageExt = values[0]
 	}
 
-	var input []byte
-	if err := websocket.Message.Receive(c, &input); err != nil {
+	input, err := readChunk(c)
+	if err != nil {
 		os.Stderr.WriteString("websocket error: " + err.Error() + "\n")
 		c.Close()
 		return
 	}
 	var image []byte
 	if imageExt != "" {
-		if err := websocket.Message.Receive(c, &image); err != nil {
+		if image, err = readChunk(c); err != nil {
 			os.Stderr.WriteString("websocket error while receiving image: " + err.Error() + "\n")
 			c.Close()
 			return

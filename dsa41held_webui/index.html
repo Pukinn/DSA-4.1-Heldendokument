@@ -235,10 +235,15 @@
         socket.addEventListener("open", function (event) {
           progress.value = "";
           overlay.style.display = "flex";
-          socket.send(content);
-          if (image) {
-            socket.send(image.content);
+          // Heldendatei und Bild in einer Nachricht, jeweils mit vorangestellter Länge (4 Byte, big endian).
+          // Browser teilen große Nachrichten auf mehrere Frames auf; der Server liest sie als Datenstrom.
+          const parts = [];
+          for (const data of image ? [content, image.content] : [content]) {
+            const len = new Uint8Array(4);
+            new DataView(len.buffer).setUint32(0, data.byteLength);
+            parts.push(len, data);
           }
+          socket.send(new Blob(parts));
         });
         let finished = false;
         socket.addEventListener("close", function (event) {
