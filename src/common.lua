@@ -118,10 +118,11 @@ end
 -- Misst, wie viele Textzeilen der von zelle() ausgegebene Inhalt in einer Spalte der Breite `breite`
 -- (TeX-Länge als String, z.B. "3cm" oder "\\ritualnamew") belegt, und ruft danach
 -- <setter>(index, zeilen) auf (setter ist der Name einer Lua-Funktion als String).
+-- `vorspann` ist optionaler TeX-Code vor dem Absatz (z.B. Trennungen verbieten).
 -- Die Ergebnisse stehen erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
-function common.zeilen_messen(breite, zentriert, zelle, setter, index)
-  tex.sprint(string.format([[\setbox\zlbox\vbox{\hsize=%s\parindent=0pt %s\noindent ]],
-    breite, zentriert and [[\centering]] or ""))
+function common.zeilen_messen(breite, zentriert, zelle, setter, index, vorspann)
+  tex.sprint(string.format([[\setbox\zlbox\vbox{\hsize=%s\parindent=0pt %s%s\noindent ]],
+    breite, zentriert and [[\centering]] or "", vorspann or ""))
   zelle()
   tex.sprint(string.format([[\par\directlua{%s(%d,\the\prevgraf)}}]], setter, index))
 end
@@ -167,6 +168,89 @@ function common.name_mit_spezialisierungen(name, spez)
       if k == 2 and direkt then
         tex.sprint([[\hspace*{-4pt}]])
       end
+    end
+    tex.sprint(-2, zeile)
+  end
+end
+
+-- Kurzschreibweise der Merkmale (Spalte "Merkmale" auf Zauberliste und Zauberdokument).
+local merkmal_kurz = {
+  Antimagie         = "Anti",
+  Geisterwesen      = "Geist",
+  Metamagie         = "Meta",
+  Blakharaz         = "BLK",
+  Belhalhar         = "BLH",
+  Charyptoroth      = "CPT",
+  Lolgramoth        = "LGM",
+  Thargunitoth      = "TGT",
+  Amazeroth         = "AMZ",
+  Belshirash        = "BLS",
+  Asfaloth          = "ASF",
+  Tasfarelel        = "TSF",
+  Belzhorash        = "BLZ",
+  Agrimoth          = "AGM",
+  Belkelel          = "BLL",
+}
+
+-- Ein leerer Eintrag {} in einer Merkmalliste ist ein Zeilenumbruch.
+local function ist_umbruch(m)
+  return type(m) == "table" and getmetatable(m) == nil
+end
+common.merkmal_ist_umbruch = ist_umbruch
+
+-- Gibt true zurück, wenn die Merkmalliste mindestens ein Merkmal enthält (Zeilenumbrüche zählen nicht).
+function common.merkmale_belegt(liste)
+  for _, m in ipairs(liste) do
+    if not ist_umbruch(m) then
+      return true
+    end
+  end
+  return false
+end
+
+-- Zerlegt eine Merkmalliste in die Textzeilen, wie sie gesetzt werden: die Merkmale sind durch Kommas
+-- getrennt, jeder Eintrag {} beginnt eine neue Zeile (das Komma bleibt am Ende der vorigen Zeile).
+function common.merkmale_zeilen(liste)
+  local zeilen = {""}
+  local erstes = true
+  local umbrueche = 0
+  for _, m in ipairs(liste) do
+    if ist_umbruch(m) then
+      umbrueche = umbrueche + 1
+    else
+      if not erstes then
+        zeilen[#zeilen] = zeilen[#zeilen] .. ", "
+      end
+      for _ = 1, umbrueche do
+        zeilen[#zeilen + 1] = ""
+      end
+      umbrueche = 0
+      erstes = false
+      local mt = getmetatable(m)
+      local text
+      if mt ~= nil and (mt.name == "Daemonisch" or mt.name == "Elementar") then
+        text = mt.name == "Daemonisch" and "Dämon" or "Element"
+        if #m > 0 then
+          local namen = {}
+          for _, v in ipairs(m) do
+            namen[#namen + 1] = merkmal_kurz[v] or v
+          end
+          text = text .. " (" .. table.concat(namen, ", ") .. ")"
+        end
+      else
+        text = merkmal_kurz[m] or m
+      end
+      zeilen[#zeilen] = zeilen[#zeilen] .. text
+    end
+  end
+  return zeilen
+end
+
+-- Gibt eine Merkmalliste aus (Zeilen mit \newline getrennt).
+function common.merkmale_setzen(liste)
+  for j, zeile in ipairs(common.merkmale_zeilen(liste)) do
+    if j > 1 then
+      tex.sprint([[\newline ]])
     end
     tex.sprint(-2, zeile)
   end

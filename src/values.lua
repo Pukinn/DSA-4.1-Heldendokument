@@ -348,7 +348,9 @@ function values:lernschwierigkeit(z)
   local index = skt.spalte:num(z.Komplexitaet)
   for i, merkmal in ipairs(z.Merkmale) do
     local mt = getmetatable(merkmal)
-    if mt.name == "Daemonisch" or mt.name == "Elementar" then
+    if mt == nil then
+      -- {} ist nur ein Zeilenumbruch in der Merkmalliste
+    elseif mt.name == "Daemonisch" or mt.name == "Elementar" then
       index = index + merkmal_submod_from(merkmal, self.Magie.Merkmalskenntnis[mt.name], -1)
       index = index + merkmal_submod_from(merkmal, self.Vorteile.Magisch:getlist("BegabungFuerMerkmal")[mt.name], -1)
       index = index + merkmal_submod_from(merkmal, self.Nachteile.Magisch:getlist("UnfaehigkeitFuerMerkmal")[mt.name], 1)

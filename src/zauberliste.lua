@@ -40,33 +40,6 @@ function repraesentationen.render(self, list)
   end
 end
 
-local merkmale = {
-  kurz = {
-    Antimagie         = "Anti",
-    Geisterwesen      = "Geist",
-    Metamagie         = "Meta",
-    Blakharaz         = "BLK",
-    Belhalhar         = "BLH",
-    Charyptoroth      = "CPT",
-    Lolgramoth        = "LGM",
-    Thargunitoth      = "TGT",
-    Amazeroth         = "AMZ",
-    Belshirash        = "BLS",
-    Asfaloth          = "ASF",
-    Tasfarelel        = "TSF",
-    Belzhorash        = "BLZ",
-    Agrimoth          = "AGM",
-    Belkelel          = "BLL",
-  }
-}
-
-setmetatable(merkmale.kurz, {
-  __call = function(self, name)
-    res = self[name]
-    return res ~= nil and res or name
-  end
-})
-
 local zauberliste = {
   repraesentationen = repraesentationen
 }
@@ -84,14 +57,25 @@ local UEBERSTAND = 0.18   -- cm
 -- Die Spalte "Lern" ist um diesen Betrag breiter als die frühere Grundbreite von 0,55 cm, damit der
 -- Gedächtnis-Faktor neben der Spalte Platz hat; die Spalte Name gibt die Breite ab.
 local LERN_MEHR = 0.2     -- cm
+-- Frühere feste Breiten der Spalten ZfW und Rep, jetzt ihre Maximalbreite
+local ZFW_BREITE = 0.65 -- cm
+local REP_BREITE = 0.8  -- cm
 
 local function ist_quer()
   -- current_page ist für Seiten ohne Parameter (void) nicht gesetzt, daher der Seitentyp separat
   return common.current_kind == "ZauberlisteQuer"
 end
 
-local function zeilen_pro_seite()
-  return ist_quer() and ZEILEN_QUER or ZEILEN_HOCH
+-- Ab der zweiten Seite entfällt der Kopfblock mit Repräsentationen, Merkmalen usw.; der frei werdende Platz
+-- (etwa 6 Zeilen) bietet ZEILEN_FOLGESEITEN_MEHR zusätzlichen Zeilen Raum.
+local ZEILEN_FOLGESEITEN_MEHR = 5
+
+local function zeilen_pro_seite(seite)
+  local n = ist_quer() and ZEILEN_QUER or ZEILEN_HOCH
+  if seite ~= nil and seite > 1 then
+    n = n + ZEILEN_FOLGESEITEN_MEHR
+  end
+  return n
 end
 
 -- Die Spalte "Seite" erscheint nur, wenn mindestens ein Zauber eine Seitenzahl hat.
@@ -115,26 +99,29 @@ end
 
 -- Im Querformat gibt es zusätzlich die Spalte "Wirkung" vor Merkmale.
 -- Merkmale richtet sich dort nach dem breitesten Eintrag, mindestens so breit wie die Überschrift und höchstens
--- ein Anteil (MERKMALE_ANTEIL_QUER) seiner sonstigen Breite. Der Name bekommt die Breite
--- des breitesten Namens, mindestens NAME_MIN_QUER und höchstens NAME_MAX_QUER der Breite, die er sonst
--- hätte (größere Namen brechen um). Die Wirkung bekommt die übrige Breite.
+-- so breit wie der Text MERKMALE_MAX_TEXT. Der Name bekommt die Breite
+-- des breitesten Namens, mindestens NAME_MIN_QUER der Breite, die er sonst hätte, und höchstens so breit
+-- wie der Text NAME_MAX_TEXT (längere Namen brechen um). Die Wirkung bekommt die übrige Breite.
 local NAME_BASIS_QUER = 0.5
 local NAME_MIN_QUER = 0.6 * 0.6 * NAME_BASIS_QUER
-local NAME_MAX_QUER = 1.2 * NAME_BASIS_QUER
-local MERKMALE_ANTEIL_QUER = 0.4
+local NAME_FAKTOR = 0.8 -- Name im Querformat: Minimal- und Maximalbreite um 20 % verkleinert
+local NAME_MAX_TEXT = "Blick in die Gedanken" -- Maximalbreite des Namens im Querformat: so breit wie dieser Text
+local MERKMALE_MAX_TEXT = "Objekt, Temporal," -- Maximalbreite der Merkmale im Querformat: so breit wie dieser Text
 local WIRKUNG_PAD = 0.1552 -- cm, Platzbedarf der Spalte neben ihrer Breite (2 x tabcolsep + Trennlinie)
 local NAME_RESERVE = 0.5   -- pt, kleine Reserve, damit der längste Name sicher nicht umbricht
 -- Die Probenspalte ersetzt die frühere Gruppe aus drei Zellen à 0,55 cm mit zwei Punkten dazwischen.
--- Sie wächst bis zur Breite von "XX•XX•XX +Mod." mit dem breitesten Eintrag und ist nie schmaler als vorher.
+-- Sie wächst bis zur Breite von "XX•XX•XX +Mod." mit dem breitesten Eintrag und ist mindestens so breit wie "MM•MM•MM".
 local PROBE_BASIS = 1.65   -- cm, drei Zellen (ohne die Breite der beiden Punkte)
 local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 -- Im Querformat gibt es außerdem die optionalen Spalten "Dauer" und "Kosten" zwischen ZfW und Wirkung; sie
--- erscheinen nur, wenn mindestens ein Zauber einen Wert hat. Dauer ist mindestens so breit wie "XX Aktionen"
--- und höchstens 150 % davon, Kosten mindestens so breit wie "XX AsP" und höchstens wie "XX AsP / XX Aktionen";
--- dazwischen richtet sich die Breite nach dem breitesten Eintrag, danach bricht der Text um.
+-- erscheinen nur, wenn mindestens ein Zauber einen Wert hat. Dauer ist so breit wie "XX Aktionen", Kosten
+-- mindestens so breit wie "XX AsP" und höchstens wie "XX Aktionen"; dazwischen richtet sich die Breite nach
+-- dem breitesten Eintrag, danach bricht der Text um.
 -- Außerdem steht Komp im Querformat hinter Rep.
 -- Dahinter folgen die optionalen Spalten "WD" (Wirkungsdauer) und "Reichw." (Reichweite) mit denselben Regeln;
--- sie sind mindestens so breit wie der Text "Reichw." der Überschrift und höchstens so breit wie Dauer maximal.
+-- sie sind mindestens so breit wie der Text "Reichw." der Überschrift und höchstens so breit wie "XX Aktionen".
+-- ZfW und Rep sind so breit wie ihr breitester Eintrag, mindestens so breit wie ihre Überschrift und höchstens
+-- so breit wie früher (ZFW_BREITE, REP_BREITE); die frei werdende Breite geht an Name bzw. Wirkung.
 -- Danach folgt "Ziel": mindestens so breit wie die Überschrift, höchstens 130 % von "(Einzelobjekt)".
 -- Hinter der Wirkung steht die optionale Spalte "Modifikationen / Varianten" (Zeilen wie bei der Wirkung):
 -- mindestens so breit wie "Modifikationen /" der Überschrift, höchstens 120 % von
@@ -145,11 +132,22 @@ local MOD_MAX_FAKTOR = 1.2
 -- höchstens das Dreifache davon.
 local TECHNIK_MAX_FAKTOR = 3
 local MOD_KOPF = {raw = [[\raggedright\arraybackslash Modifikationen~/ \mbox{Varianten}]]} -- Umbruch nur hinter dem "/", "Varianten" nicht getrennt
-local WIRKUNG_MIN = 3 -- cm; reicht der Platz nicht, werden zuerst Modifikationen, dann Merkmale schmaler
-local DAUER_MAX_FAKTOR = 1.5
+-- Verteilung der Breite im Querformat (Prioritäten): Alle Spalten bekommen zuerst ihre Mindestbreite (breitestes
+-- Wort bzw. Überschrift; Probe: "MM•MM•MM"), die Wirkung WIRKUNG_MIN. Der Rest wird in dieser Reihenfolge bis zur
+-- jeweiligen Wunschbreite (breitester Eintrag, begrenzt durch das Maximum der Spalte) aufgefüllt:
+--   1. Wirkung bis WIRKUNG_ZIEL, dann Modifikationen (und Technik)   2. Probe
+--   3. Dauer, Kosten, WD, Reichw.   4. Ziel   5. Merkmale   6. alles Übrige geht an die Wirkung
+-- Ziel und Merkmale werden im Querformat nicht getrennt und können bis auf ihr breitestes Wort schrumpfen.
+-- Reicht der Platz nicht einmal für die Mindestbreiten, wird zuletzt die Wirkung schmaler.
+local WIRKUNG_MIN = 3  -- cm
+local WIRKUNG_ZIEL = 6 -- cm
+local LINKSBUENDIG = [[\raggedright\arraybackslash]] -- TeX: kein Blocksatz
+local KEINE_TRENNUNG = [[\hyphenpenalty=10000 \exhyphenpenalty=10000 ]] -- TeX: Wörter nicht trennen
 local SPALTE_RESERVE = 0.5 -- pt, kleine Reserve, damit der breiteste Eintrag sicher nicht umbricht
 local mit_wirkung = false
 local mit_mod = false
+-- Die Spalte Technik wird auf der Zauberliste derzeit nicht angezeigt (das Feld bleibt gültig).
+local TECHNIK_ANZEIGEN = false
 local mit_tech = false
 local function mod_belegt()
   for _, z in ipairs(data.Magie.Zauber) do
@@ -163,19 +161,19 @@ local cm = tex.sp("1cm")
 -- Optionale Zusatzspalten des Querformats in der Reihenfolge von links nach rechts.
 -- min/max liefern die Grenzen der Breite in cm (nach messen()); aktiv und breite setzt spalten().
 local ZUSATZ = {
-  {feld = "Dauer", kopf = "Dauer", mess = "zldauermess",
+  {feld = "Dauer", kopf = "Dauer", mess = "zldauermess", wort = "zldauerwort", kopfbreite = "zldauerkopf",
     min = function() return tex.dimen.zldauermin / cm end,
-    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
-  {feld = "Kosten", kopf = "Kosten", mess = "zlkostenmess",
+    max = function() return tex.dimen.zldauermin / cm end},
+  {feld = "Kosten", kopf = "Kosten", mess = "zlkostenmess", wort = "zlkostenwort", kopfbreite = "zlkostenkopf",
     min = function() return tex.dimen.zlkostenmin / cm end,
-    max = function() return tex.dimen.zlkostenmax / cm end},
-  {feld = "Wirkungsdauer", kopf = "WD", mess = "zlwdmess",
+    max = function() return tex.dimen.zldauermin / cm end},
+  {feld = "Wirkungsdauer", kopf = "WD", mess = "zlwdmess", wort = "zlwdwort", kopfbreite = "zlwdmin",
     min = function() return (tex.dimen.zlwdmin + SPALTE_RESERVE * 65536) / cm end,
-    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
-  {feld = "Reichweite", kopf = "Reichw.", mess = "zlreichmess",
+    max = function() return tex.dimen.zldauermin / cm end},
+  {feld = "Reichweite", kopf = "Reichw.", mess = "zlreichmess", wort = "zlreichwort", kopfbreite = "zlwdmin",
     min = function() return (tex.dimen.zlwdmin + SPALTE_RESERVE * 65536) / cm end,
-    max = function() return tex.dimen.zldauermin / cm * DAUER_MAX_FAKTOR end},
-  {feld = "Ziel", kopf = "Ziel", mess = "zlzielmess",
+    max = function() return tex.dimen.zldauermin / cm end},
+  {feld = "Ziel", kopf = "Ziel", mess = "zlzielmess", wort = "zlzielwort", kopfbreite = "zlzielmin", keine_trennung = true,
     min = function() return (tex.dimen.zlzielmin + SPALTE_RESERVE * 65536) / cm end,
     max = function() return tex.dimen.zlzielmax / cm * ZIEL_MAX_FAKTOR end},
 }
@@ -202,35 +200,58 @@ local zelle_merkmale -- siehe unten
 
 -- Misst in der Schrift der Tabelle die Breite des breitesten Namens (inklusive Spezialisierungen und
 -- Hauszauber-Symbol, nur im Querformat) in \zlmess, die des breitesten Probe-Eintrags in \zlprobemess sowie
--- die Referenzbreiten der Probe "XX•XX•XX" (\zlprobemin) und "XX•XX•XX +Mod." (\zlprobemax) und die Breite
+-- die Referenzbreiten der Probe "MM•MM•MM" (\zlprobemin) und "XX•XX•XX +Mod." (\zlprobemax) und die Breite
 -- eines Punktes (\zlbul). Muss im Schriftkontext der Tabelle aufgerufen werden; die Ergebnisse stehen erst
 -- nach dem Ende des \directlua-Aufrufs zur Verfügung.
+-- Misst die Breite jedes Wortes des Textes und merkt sich das breiteste in der TeX-Länge `laenge`
+local function woerter_messen(laenge, text)
+  for wort in text:gmatch("%S+") do
+    common.text_breite_max(laenge, wort)
+  end
+end
+
 function zauberliste.messen()
   tex.sprint([[\settowidth{\zlbul}{\textbullet}]])
-  tex.sprint([[\settowidth{\zlprobemin}{XX\textbullet{}XX\textbullet{}XX}]])
+  tex.sprint([[\settowidth{\zlprobemin}{MM\textbullet{}MM\textbullet{}MM}]])
   tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\zlprobemess=0pt \zlmess=0pt ]])
   tex.sprint([[\settowidth{\zldauermin}{XX Aktionen}\settowidth{\zlkostenmin}{XX AsP}]])
-  tex.sprint([[\settowidth{\zlkostenmax}{XX AsP / XX Aktionen}\zldauermess=0pt \zlkostenmess=0pt ]])
+  tex.sprint([[\zldauermess=0pt \zlkostenmess=0pt ]])
   tex.sprint([[\settowidth{\zlwdmin}{\scriptsize\dsaSH{}Reichw.}\zlwdmess=0pt \zlreichmess=0pt ]])
   tex.sprint([[\settowidth{\zlzielmin}{\scriptsize\dsaSH{}Ziel}\settowidth{\zlzielmax}{(Einzelobjekt)}\zlzielmess=0pt ]])
+  tex.sprint([[\settowidth{\zlnamemax}{]] .. NAME_MAX_TEXT .. [[}]])
+  tex.sprint([[\settowidth{\zlzfwmin}{\scriptsize\dsaSH{}ZfW}\settowidth{\zlrepmin}{\scriptsize\dsaSH{}Rep}\zlzfwmess=0pt \zlrepmess=0pt ]])
   tex.sprint([[\settowidth{\zlmodmin}{\scriptsize\dsaSH{}Modifikationen~/}]])
   tex.sprint([[\settowidth{\zlmodmax}{KL bei Vertraute/Reit/Haustiere +3 - +5}\zlmodmess=0pt ]])
   tex.sprint([[\settowidth{\zltechmin}{\scriptsize\dsaSH{}Technik}\zltechmess=0pt ]])
   tex.sprint([[\settowidth{\zlmerkmin}{\scriptsize\dsaSH{}Merkmale}\zlmerkmess=0pt ]])
+  tex.sprint([[\settowidth{\zlmerkmax}{]] .. MERKMALE_MAX_TEXT .. [[}]])
+  tex.sprint([[\settowidth{\zldauerkopf}{\scriptsize\dsaSH{}Dauer}\settowidth{\zlkostenkopf}{\scriptsize\dsaSH{}Kosten}]])
+  for _, sp in ipairs(ZUSATZ) do
+    tex.sprint([[\]] .. sp.wort .. [[=0pt ]])
+  end
+  tex.sprint([[\zlmodwort=0pt \zltechwort=0pt \zlmerkwort=0pt ]])
   for _, z in ipairs(data.Magie.Zauber) do
     if ist_quer() then
       for _, sp in ipairs(ZUSATZ) do
         for _, zeile in ipairs(common.zeilen(z[sp.feld])) do
           common.text_breite_max([[\]] .. sp.mess, zeile)
+          woerter_messen([[\]] .. sp.wort, zeile)
         end
       end
       common.text_breite_max([[\zltechmess]], z.Technik)
+      woerter_messen([[\zltechwort]], z.Technik)
       for _, zeile in ipairs(common.zeilen(z.Modifikationen)) do
         common.text_breite_max([[\zlmodmess]], zeile)
+        woerter_messen([[\zlmodwort]], zeile)
       end
-      common.breite_max([[\zlmerkmess]], function() zelle_merkmale(z) end)
+      for _, zeile in ipairs(common.merkmale_zeilen(z.Merkmale)) do
+        common.text_breite_max([[\zlmerkmess]], zeile)
+        woerter_messen([[\zlmerkwort]], zeile)
+      end
     end
     common.breite_max([[\zlprobemess]], function() common.probe_zelle(z) end)
+    common.text_breite_max([[\zlzfwmess]], z.ZfW ~= nil and tostring(z.ZfW) or "")
+    common.text_breite_max([[\zlrepmess]], z.Repraesentation)
     if ist_quer() then
       local zeilen = common.spezialisierungen_zeilen(z.Name, z.Spezialisierungen)
       for i, zeile in ipairs(zeilen) do
@@ -264,11 +285,21 @@ function zauberliste.spalten(linewidth_sp)
   end
 
   local probe_alt = PROBE_BASIS + 2 * tex.dimen.zlbul / cm
-  local probe_min = math.max(probe_alt, tex.dimen.zlprobemin / cm)
+  local probe_min = tex.dimen.zlprobemin / cm
   local probe_max = math.max(probe_min, tex.dimen.zlprobemax / cm)
   local probe_gemessen = (tex.dimen.zlprobemess + PROBE_RESERVE * 65536) / cm
   local probe = math.max(probe_min, math.min(probe_max, probe_gemessen))
   local mehr = probe - probe_alt
+
+  -- ZfW und Rep: breitester Eintrag, mindestens Überschrift, höchstens frühere Breite
+  local function schmal(max, min_dimen, mess_dimen)
+    local mn = (tex.dimen[min_dimen] + SPALTE_RESERVE * 65536) / cm
+    local gm = (tex.dimen[mess_dimen] + SPALTE_RESERVE * 65536) / cm
+    return math.max(mn, math.min(math.max(mn, max), gm))
+  end
+  local zfw = schmal(ZFW_BREITE, "zlzfwmin", "zlzfwmess")
+  local rep = schmal(REP_BREITE, "zlrepmin", "zlrepmess")
+  local gespart = (ZFW_BREITE - zfw) + (REP_BREITE - rep)
 
   local wirkung = 0
   local modbreite, techbreite = 0, 0
@@ -280,76 +311,102 @@ function zauberliste.spalten(linewidth_sp)
   end
   local spec
   if mit_wirkung then
-    -- Breite, die Name und Merkmale sonst zusammen hätten, plus die der Wirkung, abzüglich der Spalten,
-    -- die tatsächlich belegt werden; der Rest ist die Wirkung
-    local gesamt = name + merkmale - WIRKUNG_PAD - mehr
+    -- Breite, die Name und Merkmale sonst zusammen hätten, plus die der Wirkung (ohne deren eigenen Rand);
+    -- davon gehen Name und alle belegten Spalten ab, der Rest ist die Wirkung (siehe WIRKUNG_MIN)
+    local pool = name + merkmale - WIRKUNG_PAD + probe_alt + gespart  -- Probe ist hier eine Spalte der Verteilung
     local gemessen = (tex.dimen.zlmess + NAME_RESERVE * 65536) / cm
-    local neu = math.max(name * NAME_MIN_QUER, math.min(name * NAME_MAX_QUER, gemessen))
-    name = neu
-    local merk_max = merkmale * MERKMALE_ANTEIL_QUER
-    local merk_min = (tex.dimen.zlmerkmin + SPALTE_RESERVE * 65536) / cm
-    local merk_neu = math.max(merk_min, math.min(merk_max, (tex.dimen.zlmerkmess + SPALTE_RESERVE * 65536) / cm))
-    merkmale = merk_neu
-    gesamt = gesamt - neu - merk_neu
+    local name_min = name * NAME_MIN_QUER * NAME_FAKTOR
+    local name_max = math.max(name_min, (tex.dimen.zlnamemax + NAME_RESERVE * 65536) / cm * NAME_FAKTOR)
+    name = math.max(name_min, math.min(name_max, gemessen))
+    pool = pool - name
+
+    local function mass(register)
+      return (tex.dimen[register] + SPALTE_RESERVE * 65536) / cm
+    end
+    -- Wunschbreite: breitester Eintrag, mindestens `min`, höchstens `max`; Mindestbreite: breitestes Wort
+    -- bzw. Überschrift (aber nie mehr als die Wunschbreite)
+    local function spalte(mess, wort, kopf, min, max, rand)
+      local wunsch = math.max(min, math.min(math.max(min, max), mass(mess)))
+      local boden = math.min(wunsch, math.max(mass(kopf), mass(wort)))
+      return {wunsch = wunsch, boden = boden, breite = boden, rand = rand}
+    end
+
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then
+        sp.spalte = spalte(sp.mess, sp.wort, sp.kopfbreite, sp.min(), sp.max(), WIRKUNG_PAD)
+      end
+    end
+    mit_mod = mod_belegt()
+    mit_tech = TECHNIK_ANZEIGEN and irgendwo_belegt("Technik")
+    local modspalte_ = mit_mod and spalte("zlmodmess", "zlmodwort", "zlmodmin", mass("zlmodmin"),
+      tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR, WIRKUNG_PAD) or nil
+    local techspalte_ = mit_tech and spalte("zltechmess", "zltechwort", "zltechmin", mass("zltechmin"),
+      tex.dimen.zltechmin / cm * TECHNIK_MAX_FAKTOR, WIRKUNG_PAD) or nil
+    local probespalte = {wunsch = probe, boden = probe_min, breite = probe_min, rand = 0}
+    local merkspalte = spalte("zlmerkmess", "zlmerkwort", "zlmerkmin", mass("zlmerkmin"),
+      tex.dimen.zlmerkmax / cm + SPALTE_RESERVE / 72.27 * 2.54, 0)
+    local wirkspalte = {wunsch = WIRKUNG_ZIEL, boden = WIRKUNG_MIN, breite = WIRKUNG_MIN, rand = 0}
+
+    local alle = {merkspalte, wirkspalte, probespalte}
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then alle[#alle + 1] = sp.spalte end
+    end
+    for _, c in ipairs({modspalte_, techspalte_}) do
+      if c then alle[#alle + 1] = c end
+    end
+    local rest = pool
+    for _, c in ipairs(alle) do
+      rest = rest - c.breite - c.rand
+    end
+    if rest < 0 then
+      -- nicht einmal die Mindestbreiten passen: zuletzt wird die Wirkung schmaler (mindestens 1 cm)
+      wirkspalte.breite = math.max(wirkspalte.breite + rest, 1)
+      rest = 0
+    end
+    local function auffuellen(liste)
+      for _, c in ipairs(liste) do
+        local mehr_c = math.max(0, math.min(c.wunsch - c.breite, rest))
+        c.breite = c.breite + mehr_c
+        rest = rest - mehr_c
+      end
+    end
+    local kurz, ziel = {}, {}
+    for _, sp in ipairs(ZUSATZ) do
+      if sp.aktiv then
+        table.insert(sp.keine_trennung and ziel or kurz, sp.spalte)
+      end
+    end
+    auffuellen({wirkspalte})
+    auffuellen({modspalte_ or {wunsch = 0, breite = 0}, techspalte_ or {wunsch = 0, breite = 0}})
+    auffuellen({probespalte})
+    auffuellen(kurz)
+    auffuellen(ziel)
+    auffuellen({merkspalte})
+    wirkspalte.breite = wirkspalte.breite + rest  -- alles Übrige geht an die Wirkung
+
     local zusatz = ""
     for _, sp in ipairs(ZUSATZ) do
       if sp.aktiv then
-        local gemessen_sp = (tex.dimen[sp.mess] + SPALTE_RESERVE * 65536) / cm
-        local sp_min = sp.min()
-        sp.breite = math.max(sp_min, math.min(math.max(sp_min, sp.max()), gemessen_sp))
-        gesamt = gesamt - sp.breite - WIRKUNG_PAD
-        zusatz = zusatz .. string.format([[x{%.5fcm}|]], sp.breite)
+        sp.breite = sp.spalte.breite
+        zusatz = zusatz .. string.format([[%sx{%.5fcm}|]],
+          sp.keine_trennung and ">{" .. KEINE_TRENNUNG .. "}" or "", sp.breite)
       end
     end
-    -- linksbündige Spalten zwischen Wirkung und Merkmale: Modifikationen und Technik
-    mit_mod = mod_belegt()
-    mit_tech = irgendwo_belegt("Technik")
-    local flex = {
-      {aktiv = mit_mod, mess = "zlmodmess",
-        min = (tex.dimen.zlmodmin + SPALTE_RESERVE * 65536) / cm,
-        max = tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR},
-      {aktiv = mit_tech, mess = "zltechmess",
-        min = (tex.dimen.zltechmin + SPALTE_RESERVE * 65536) / cm,
-        max = tex.dimen.zltechmin / cm * TECHNIK_MAX_FAKTOR},
-    }
-    local rest = gesamt
-    for _, f in ipairs(flex) do
-      if f.aktiv then
-        f.breite = math.max(f.min, math.min(math.max(f.min, f.max), (tex.dimen[f.mess] + SPALTE_RESERVE * 65536) / cm))
-        rest = rest - f.breite - WIRKUNG_PAD
-      end
-    end
-    -- zu wenig Platz für die Wirkung: erst Modifikationen und Technik, dann Merkmale bis zur
-    -- Überschriftenbreite verkleinern
-    for _, f in ipairs(flex) do
-      if f.aktiv and rest < WIRKUNG_MIN then
-        local abzug = math.min(WIRKUNG_MIN - rest, f.breite - f.min)
-        f.breite = f.breite - abzug
-        rest = rest + abzug
-      end
-    end
-    if rest < WIRKUNG_MIN then
-      local abzug = math.min(WIRKUNG_MIN - rest, merkmale - merk_min)
-      if abzug > 0 then
-        merkmale = merkmale - abzug
-        rest = rest + abzug
-      end
-    end
-    wirkung = math.max(rest, 1)
     local modspalte = ""
-    for _, f in ipairs(flex) do
-      if f.aktiv then
-        modspalte = modspalte .. string.format([[p{%.5fcm}|]], f.breite)
-      end
+    for _, c in ipairs({modspalte_, techspalte_}) do
+      if c then modspalte = modspalte .. string.format([[>{%s}p{%.5fcm}|]], LINKSBUENDIG, c.breite) end
     end
-    modbreite = flex[1].aktiv and flex[1].breite or 0
-    techbreite = flex[2].aktiv and flex[2].breite or 0
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|%sp{%.5fcm}|%sp{%.5fcm}|x{0.8cm}|x{0.6cm}|x{0.75cm}]],
-      seitenspalte, name, probe, zusatz, wirkung, modspalte, merkmale)
+    wirkung = wirkspalte.breite
+    merkmale = merkspalte.breite
+    probe = probespalte.breite
+    modbreite = modspalte_ and modspalte_.breite or 0
+    techbreite = techspalte_ and techspalte_.breite or 0
+    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{%.5fcm}|%sp{%.5fcm}|%s>{%s}x{%.5fcm}|x{%.5fcm}|x{0.6cm}|x{0.75cm}]],
+      seitenspalte, name, probe, zfw, zusatz, wirkung, modspalte, KEINE_TRENNUNG, merkmale, rep)
   else
-    name = name - mehr
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{0.65cm}|x{0.6cm}|p{%.5fcm}|x{0.8cm}|x{0.75cm}]],
-      seitenspalte, name, probe, merkmale)
+    name = name - mehr + gespart
+    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{%.5fcm}|x{0.6cm}|p{%.5fcm}|x{%.5fcm}|x{0.75cm}]],
+      seitenspalte, name, probe, zfw, merkmale, rep)
   end
   breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite, tech = techbreite}
   tex.sprint([[\gdef\zlcols{]] .. spec .. "}")
@@ -400,29 +457,7 @@ local function zelle_wirkung(z)
 end
 
 function zelle_merkmale(z)
-  local first = true
-  for j, m in ipairs(z.Merkmale) do
-    if first then
-      first = false
-    else
-      tex.sprint(-2, ", ")
-    end
-    local mt = getmetatable(m)
-    if mt.name == "Daemonisch" or mt.name == "Elementar" then
-      tex.sprint(mt.name == "Daemonisch" and "Dämon" or "Element")
-      if #m > 0 then
-        tex.sprint(" (")
-        local f = true
-        for _, v in ipairs(m) do
-          if f then f = false else tex.sprint(", ") end
-          tex.sprint(-2, merkmale.kurz(v))
-        end
-        tex.sprint(")")
-      end
-    else
-      tex.sprint(-2, merkmale.kurz(m))
-    end
-  end
+  common.merkmale_setzen(z.Merkmale)
 end
 
 -- Misst für jeden Zauber, wie viele Textzeilen seine mehrzeiligen Zellen (Name, Probe, Wirkung, Merkmale)
@@ -431,19 +466,22 @@ end
 -- erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
 function zauberliste.hoehen()
   zeilenhoehen = {}
-  local function messen(i, breite, zentriert, zelle)
-    common.zeilen_messen(string.format("%.5fcm", breite), zentriert, zelle, "zauberliste.hoehe_setzen", i)
+  local function messen(i, breite, zentriert, zelle, vorspann)
+    common.zeilen_messen(string.format("%.5fcm", breite), zentriert, zelle, "zauberliste.hoehe_setzen", i, vorspann)
   end
   for i, z in ipairs(data.Magie.Zauber) do
     messen(i, breiten.name, false, function() zelle_name(z) end)
     messen(i, breiten.probe, true, function() common.probe_zelle(z) end)
-    messen(i, breiten.merkmale, false, function() zelle_merkmale(z) end)
+    messen(i, breiten.merkmale, mit_wirkung, function() zelle_merkmale(z) end, mit_wirkung and KEINE_TRENNUNG or nil)
     if mit_wirkung then
       messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
-      if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end) end
-      if mit_tech then messen(i, breiten.tech, false, function() tex.sprint(-2, z.Technik) end) end
+      if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end, LINKSBUENDIG) end
+      if mit_tech then messen(i, breiten.tech, false, function() tex.sprint(-2, z.Technik) end, LINKSBUENDIG) end
       for _, sp in ipairs(ZUSATZ) do
-        if sp.aktiv then messen(i, sp.breite, true, function() common.zeilen_setzen(z[sp.feld]) end) end
+        if sp.aktiv then
+          messen(i, sp.breite, true, function() common.zeilen_setzen(z[sp.feld]) end,
+            sp.keine_trennung and KEINE_TRENNUNG or nil)
+        end
       end
     end
   end
@@ -457,13 +495,12 @@ end
 -- mehrzeilige Zauber belegen entsprechend mehr davon.
 -- Gibt eine Liste von {erste = , letzte = , hoehe = } zurück (Index der Zauber, belegte Zeilen).
 local function seitenaufteilung()
-  local pro_seite = zeilen_pro_seite()
   local seiten = {}
   local aktuell
   for i, _ in ipairs(data.Magie.Zauber) do
     local h = zeilenhoehen[i] or 1
-    if aktuell == nil or aktuell.hoehe + h > pro_seite then
-      aktuell = {erste = i, letzte = i - 1, hoehe = 0}
+    if aktuell == nil or aktuell.hoehe + h > aktuell.pro_seite then
+      aktuell = {erste = i, letzte = i - 1, hoehe = 0, pro_seite = zeilen_pro_seite(#seiten + 1)}
       seiten[#seiten + 1] = aktuell
     end
     aktuell.letzte = i
@@ -474,16 +511,21 @@ end
 
 -- Gibt die Zeilen der Seite `seite` (ab 1) aus.
 function zauberliste.seite_nr(seite)
-  local s = seitenaufteilung()[seite] or {erste = 1, letzte = 0, hoehe = 0}
-  zauberliste.seite(s.erste, s.letzte, zeilen_pro_seite() - s.hoehe)
+  local seiten = seitenaufteilung()
+  local s = seiten[seite] or {erste = 1, letzte = 0, hoehe = 0}
+  -- leere Zeilen zum Auffüllen gibt es nur auf der letzten Seite der Zauberliste
+  local leer = 0
+  if seite >= #seiten then
+    leer = zeilen_pro_seite(seite) - s.hoehe
+  end
+  zauberliste.seite(s.erste, s.letzte, leer)
 end
 
--- Erzeugt die Seite nach `seite`, falls es eine gibt. Die Aufteilung hängt von den gemessenen Zeilenhöhen ab,
--- die erst im Schriftkontext der Tabelle bekannt sind; daher werden die Seiten nacheinander erzeugt.
+-- Setzt \zlweiter, ob es eine Seite `seite` gibt. Die Aufteilung hängt von den gemessenen Zeilenhöhen ab,
+-- die erst im Schriftkontext der Tabelle bekannt sind; daher werden die Seiten nacheinander erzeugt
+-- (Schleife \zlseiten in dsa.cls, ohne Verschachtelung, damit die Seitenzahl nicht begrenzt ist).
 function zauberliste.weiter(seite)
-  if #seitenaufteilung() > seite then
-    tex.print(string.format([[\Zauberliste{%d}]], seite + 1))
-  end
+  tex.sprint(#seitenaufteilung() >= seite and [[\zlweitertrue]] or [[\zlweiterfalse]])
 end
 
 local function leere_zeile()
@@ -565,9 +607,9 @@ function zauberliste.seite(erste, letzte, leer)
   end
 end
 
--- Erzeugt die erste Seite; weitere folgen über zauberliste.weiter.
+-- Erzeugt alle Seiten (Schleife \zlseiten, beginnend bei Seite 1).
 function zauberliste.render()
-  tex.print([[\Zauberliste{1}]])
+  tex.print([[\global\zlseite=1 \zlseiten]])
   tex.print("")
 end
 

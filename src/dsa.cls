@@ -120,12 +120,23 @@
 \newlength\ritualdauerw
 \newlength\ritualreichw
 \newlength\ritualtechw
+\newlength\ritualmerkw
 \newlength\zlextra
 \newlength\zlnamew
 \newlength\zlmerkw
 \newlength\zlwirkw
 \newdimen\zlmess
 \newdimen\zlmesstmp
+% Zauberliste: Seiten nacheinander erzeugen, ohne dass die Aufrufe ineinander verschachtelt werden
+% (jede Verschachtelung belegt eine Eingabeebene, TeX erlaubt nur wenige)
+\newcount\zlseite
+\newif\ifzlweiter
+\def\zlseiten{%
+  \Zauberliste{\the\zlseite}%
+  \global\advance\zlseite by 1\relax
+  \directlua{zauberliste.weiter(\the\zlseite)}%
+  \ifzlweiter\expandafter\zlseiten\fi
+}
 \newdimen\zlbul
 \newdimen\zlprobemin
 \newdimen\zlprobemax
@@ -133,7 +144,22 @@
 \newdimen\zldauermin
 \newdimen\zldauermess
 \newdimen\zlkostenmin
-\newdimen\zlkostenmax
+\newdimen\zlnamemax
+\newdimen\zlmerkmax
+\newdimen\zldauerkopf
+\newdimen\zlkostenkopf
+\newdimen\zldauerwort
+\newdimen\zlkostenwort
+\newdimen\zlwdwort
+\newdimen\zlreichwort
+\newdimen\zlzielwort
+\newdimen\zlmodwort
+\newdimen\zltechwort
+\newdimen\zlmerkwort
+\newdimen\zlzfwmin
+\newdimen\zlzfwmess
+\newdimen\zlrepmin
+\newdimen\zlrepmess
 \newdimen\zlkostenmess
 \newdimen\zlwdmin
 \newdimen\zlwdmess

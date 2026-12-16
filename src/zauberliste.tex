@@ -1,3 +1,21 @@
+% Repräsentationen, Merkmale, Begabungen und Unfähigkeiten (nur auf der ersten Seite der Zauberliste)
+\providecommand{\zlkopfblock}{%
+    \renewcommand{\arraystretch}{1.25}
+    \bfseries\large\mansontt
+    \begin{tabular}{p{4cm}p{\dimexpr 13.7cm+\zlextra\relax}} \hline
+        Repräsentationen: & \normalfont\directlua{zauberliste.repraesentationen:render(data.Magie.Repraesentationen)} \\ \hline
+        Merkmale: & \normalfont\directlua{
+            tex.sprint(-2, common.merkmalliste(data.Magie.Merkmalskenntnis))
+        } \\ \hline
+        Begabungen: & \normalfont\directlua{
+            tex.sprint(-2, common.merkmalliste(data.Vorteile.Magisch:getlist("BegabungFuerMerkmal"), data.Vorteile.Magisch:getlist("BegabungFuerZauber")))
+        } \\ \hline
+        Unfähigkeiten: & \normalfont\directlua{
+            tex.sprint(-2, common.merkmalliste(data.Nachteile.Magisch:getlist("UnfaehigkeitFuerMerkmal")))
+        }
+    \end{tabular}
+}
+
 % providecommand: die Datei kann mehrfach eingebunden werden (Zauberliste und ZauberlisteQuer)
 \providecommand{\Zauberliste}[1]{%
     \begin{dsaCharacterSheet}
@@ -15,20 +33,8 @@
                     zauberliste.quer() and "fill" or "16pt")
             }
             \ifdsaquer\endgroup\fi
-            \renewcommand{\arraystretch}{1.25}
-            \bfseries\large\mansontt
-            \begin{tabular}{p{4cm}p{\dimexpr 13.7cm+\zlextra\relax}} \hline
-                Repräsentationen: & \normalfont\directlua{zauberliste.repraesentationen:render(data.Magie.Repraesentationen)} \\ \hline
-                Merkmale: & \normalfont\directlua{
-                    tex.sprint(-2, common.merkmalliste(data.Magie.Merkmalskenntnis))
-                } \\ \hline
-                Begabungen: & \normalfont\directlua{
-                    tex.sprint(-2, common.merkmalliste(data.Vorteile.Magisch:getlist("BegabungFuerMerkmal"), data.Vorteile.Magisch:getlist("BegabungFuerZauber")))
-                } \\ \hline
-                Unfähigkeiten: & \normalfont\directlua{
-                    tex.sprint(-2, common.merkmalliste(data.Nachteile.Magisch:getlist("UnfaehigkeitFuerMerkmal")))
-                }
-            \end{tabular}
+            % Repräsentationen, Merkmale usw. nur auf der ersten Seite
+            \ifnum#1=1 \zlkopfblock\fi
         \end{dsaSheetBox}
 
         \renewcommand{\arraystretch}{1}
@@ -54,7 +60,6 @@
             \vspace{3pt}
         \end{dsaSheetBox}
     \end{dsaCharacterSheet}
-    \directlua{zauberliste.weiter(#1)}%
 }
 
 \directlua{

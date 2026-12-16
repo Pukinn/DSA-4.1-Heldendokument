@@ -44,10 +44,13 @@ local RIT_UEBERSTAND = 0.1888  -- cm (5,37pt), um den die Tabelle mit den Grundb
 local RIT_WIRKUNGSDAUER = 9
 local RIT_REICHWEITE = 10
 local RIT_TECHNIK = 11
+local RIT_MERKMALE = 12  -- nur benannt angebbar; Spalte ganz hinten
+local RIT_MERKMALE_MAX = 3.0  -- cm, Maximalbreite der Merkmale-Spalte
 
 local ritual_mit_wirkungsdauer = false
 local ritual_mit_reichweite = false
 local ritual_mit_technik = false
+local ritual_mit_merkmale = false
 
 local function irgendwo_belegt(rituale, anzahl, index)
   for i = 1, anzahl do
@@ -61,12 +64,14 @@ end
 -- Misst die natürliche Breite der Spalte mit Kopfzelle `kopf` und Werten aus Feld `index`
 -- der angezeigten Rituale und legt sie in der TeX-Länge `laenge` ab (höchstens max_cm,
 -- plus kleine Reserve, damit der längste Eintrag sicher nicht umbricht).
-local function spaltenbreite_messen(laenge, kopf, rituale, anzahl, index, max_cm)
+local function spaltenbreite_messen(laenge, kopf, rituale, anzahl, index, max_cm, zeilen_von)
+  zeilen_von = zeilen_von or function(r) return common.zeilen(r[index]) end
   tex.sprint([[\settowidth{]] .. laenge .. [[}{\scriptsize\textbf{]] .. kopf .. [[}}]])
   for i = 1, anzahl do
-    local v = rituale[i][index]
-    if type(v) == "string" and v ~= "" then
-      common.text_breite_max(laenge, v)
+    for _, zeile in ipairs(zeilen_von(rituale[i])) do
+      if zeile ~= "" then
+        common.text_breite_max(laenge, zeile)
+      end
     end
   end
   tex.sprint(string.format(
@@ -107,11 +112,22 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   ritual_mit_wirkungsdauer = irgendwo_belegt(rituale, anzahl, RIT_WIRKUNGSDAUER)
   ritual_mit_reichweite = irgendwo_belegt(rituale, anzahl, RIT_REICHWEITE)
   ritual_mit_technik = irgendwo_belegt(rituale, anzahl, RIT_TECHNIK)
+  ritual_mit_merkmale = false
+  for i = 1, anzahl do
+    if common.merkmale_belegt(rituale[i].Merkmale) then
+      ritual_mit_merkmale = true
+      break
+    end
+  end
 
   spaltenbreite_messen([[\ritualnamew]], "Ritualname", rituale, anzahl, 1, RIT_NAME_MAX)
   probenbreite_messen(rituale, anzahl)
   if ritual_mit_technik then
     spaltenbreite_messen([[\ritualtechw]], "Technik", rituale, anzahl, RIT_TECHNIK, RIT_TECHNIK_MAX)
+  end
+  if ritual_mit_merkmale then
+    spaltenbreite_messen([[\ritualmerkw]], "Merkmale", rituale, anzahl, RIT_MERKMALE, RIT_MERKMALE_MAX,
+      function(r) return common.merkmale_zeilen(r.Merkmale) end)
   end
 
   -- Im Querformat ist die Box breiter; die zusätzliche Breite bekommt die Wirkung.
@@ -119,7 +135,7 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   local total = RIT_NAME_WIRKUNG + extra - RIT_UEBERSTAND  -- cm für Name + Wirkung (+ Technik)
 
   local dauer = RIT_DAUER
-  local dauerspalten, wdkopf, reichspalte, reichkopf, techspalte, techkopf = "", "", "", "", "", ""
+  local dauerspalten, wdkopf, reichspalte, reichkopf = "", "", "", ""
   if ritual_mit_wirkungsdauer then
     dauer = RIT_DAUER * 2 / 3
     total = total - (2 * dauer - RIT_DAUER) - RIT_SPALTE_PAD
@@ -134,19 +150,26 @@ function zauberdokument.ritual_spalten(num_rows, linewidth_sp)
   end
   tex.sprint(string.format([[\ritualdauerw=%.5fcm\ritualreichw=%.5fcm]], dauer, reich))
 
-  -- Breite der Wirkung = übrige Breite - Name (- Technik)
+  -- Breite der Wirkung = übrige Breite - Name (- Technik - Merkmale)
+  local abzug = ""
+  local techspalte, techkopf, merkspalte, merkkopf = "", "", "", ""
   if ritual_mit_technik then
-    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualtechw-%.5fcm-\ritualprobew+%.5fcm+2\zlbul\relax]], total, RIT_SPALTE_PAD, RIT_PROBE_BASIS))
+    abzug = abzug .. string.format([[-\ritualtechw-%.5fcm]], RIT_SPALTE_PAD)
     techspalte = [[|p{\ritualtechw}]]
     techkopf = [[& \scriptsize\textbf{Technik}]]
-  else
-    tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew-\ritualprobew+%.5fcm+2\zlbul\relax]], total, RIT_PROBE_BASIS))
   end
+  if ritual_mit_merkmale then
+    abzug = abzug .. string.format([[-\ritualmerkw-%.5fcm]], RIT_SPALTE_PAD)
+    merkspalte = [[|p{\ritualmerkw}]]
+    merkkopf = [[& \scriptsize\textbf{Merkmale}]]
+  end
+  tex.sprint(string.format([[\ritualwirkw=\dimexpr %.5fcm-\ritualnamew%s-\ritualprobew+%.5fcm+2\zlbul\relax]],
+    total, abzug, RIT_PROBE_BASIS))
 
   tex.sprint([[\def\ritualcols{p{\ritualnamew}|x{\ritualprobew}|x{\ritualdauerw}|x{2cm}]]
-    .. dauerspalten .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. "}")
+    .. dauerspalten .. reichspalte .. [[|p{\ritualwirkw}]] .. techspalte .. merkspalte .. "}")
   tex.sprint([[\def\ritualwdkopf{]] .. wdkopf .. [[}\def\ritualreichkopf{]] .. reichkopf
-    .. [[}\def\ritualtechkopf{]] .. techkopf .. [[}]])
+    .. [[}\def\ritualtechkopf{]] .. techkopf .. [[}\def\ritualmerkkopf{]] .. merkkopf .. [[}]])
 end
 
 -- Höhe jedes Rituals in Textzeilen (von ritual_hoehen gemessen)
@@ -170,6 +193,9 @@ function zauberdokument.ritual_hoehen(num_rows)
     if ritual_mit_technik then
       messen(i, [[\ritualtechw]], false, function() tex.sprint(-2, r[RIT_TECHNIK]) end)
     end
+    if ritual_mit_merkmale then
+      messen(i, [[\ritualmerkw]], false, function() common.merkmale_setzen(r.Merkmale) end)
+    end
   end
 end
 
@@ -184,10 +210,11 @@ function zauberdokument.ritual_zeilen(num_rows)
   if ritual_mit_wirkungsdauer then anzahl_spalten = anzahl_spalten + 1 end
   if ritual_mit_reichweite then anzahl_spalten = anzahl_spalten + 1 end
   if ritual_mit_technik then anzahl_spalten = anzahl_spalten + 1 end
+  if ritual_mit_merkmale then anzahl_spalten = anzahl_spalten + 1 end
 
   local zeilen = {}
   local belegt = 0
-  local wirkung_spalte -- Spalte der Wirkung: String oder Liste von Zeilen
+  local wirkung_spalte, merkmale_spalte -- Spalten, deren Inhalt eine Liste ist
   for i, r in ipairs(data.Magie.Rituale) do
     local h = ritual_hoehen_tab[i] or 1
     if belegt + h > num_rows then break end
@@ -201,11 +228,18 @@ function zauberdokument.ritual_zeilen(num_rows)
     add(r[7])
     wirkung_spalte = n
     if ritual_mit_technik then add(r[RIT_TECHNIK]) end
+    if ritual_mit_merkmale then
+      add(r[RIT_MERKMALE])
+      merkmale_spalte = n
+    end
     zeilen[i] = z
   end
   local ausgabe = {[2] = function(r) common.probe_zelle(r) end}
   if wirkung_spalte ~= nil then
     ausgabe[wirkung_spalte] = common.zeilen_setzen
+  end
+  if merkmale_spalte ~= nil then
+    ausgabe[merkmale_spalte] = common.merkmale_setzen
   end
   common.inner_rows(zeilen, anzahl_spalten, #zeilen + math.max(0, num_rows - belegt), ausgabe)
 end

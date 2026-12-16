@@ -720,7 +720,7 @@ function schema.Mirakel.Liturgien.example(printer)
 }]])
 end
 
-local Merkmale = d.Multivalue:def({name = "Merkmale", description = "Liste von Merkmalen eines Zaubers."}, String, {
+local Merkmale = d.Multivalue:def({name = "Merkmale", description = "Liste von Merkmalen eines Zaubers oder Rituals. Ein leerer Eintrag {} erzwingt einen Zeilenumbruch."}, String, {
   Elementar = {Elementar, d.multi.merge},
   Daemonisch = {Daemonisch, d.multi.merge}
 })
@@ -735,12 +735,13 @@ end
 local Repraesentation = d.Matching:def({name = "Repraesentation", description = "Name einer Repräsentation."}, "Ach", "Alh", "Bor", "Dru", "Dra", "Elf", "Fee", "Geo", "Gro", "Gül", "Kob", "Kop", "Hex", "Mag", "Mud", "Nac", "Srl", "Sch")
 local Probe = d.Multivalue:def({name = "Probe", description = "Probe eines Zaubers oder Rituals als Liste von Strings: bis zu drei Eigenschaften (MU, KL, IN, CH, FF, GE, KO, KK) und ein optionaler Zusatz wie \"+MR\". Jeder String, der keine Eigenschaft ist, gilt als Zusatz. Alle Teile sind optional. Die Liste steht entweder benannt (Probe = {...}) oder unbenannt direkt hinter dem Namen und ersetzt dann die drei einzelnen Eigenschaften (die alte Schreibweise mit drei Strings bleibt gültig)."}, String)
 local Zeilentext = d.Multivalue:def({name = "Zeilentext", description = "Ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
-local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Dauer ist die Ritualdauer. Die Wirkung ist ein String oder eine Liste von Strings, je eine Zeile. Die optionalen Felder Wirkungsdauer, Reichweite und Technik stehen hinten und werden daher benannt angegeben; ihre Spalten erscheinen auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual einen Wert hat. Die Technik-Spalte steht ganz hinten und ist so breit wie ihr längster Eintrag, höchstens 2,5 mal so breit wie die Kosten-Spalte."},
+local Ritual = d.Row:def({name = "Ritual", description = "Ein Ritual. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Dauer ist die Ritualdauer. Die Wirkung ist ein String oder eine Liste von Strings, je eine Zeile. Die optionalen Felder Wirkungsdauer, Reichweite und Technik stehen hinten und werden daher benannt angegeben; ihre Spalten erscheinen auf dem Bogen nur, wenn mindestens ein angezeigtes Ritual einen Wert hat. Die Technik-Spalte ist so breit wie ihr längster Eintrag, höchstens 2,5 mal so breit wie die Kosten-Spalte. Merkmale (benannt anzugeben) sind wie bei Zaubern eine Liste; ein leerer Eintrag {} erzwingt einen Zeilenumbruch. Die Spalte Merkmale steht ganz hinten, erscheint nur, wenn mindestens ein angezeigtes Ritual Merkmale hat, und ist so breit wie ihr längster Eintrag, höchstens 3 cm."},
   {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"Dauer", String, ""}, {"Kosten", String, ""},
-  {"Wirkung", Zeilentext, {}}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""},
+  {"Wirkung", Zeilentext, {}}, {"Lernkosten", Ganzzahl, 0}, {"Wirkungsdauer", String, ""}, {"Reichweite", String, ""}, {"Technik", String, ""}, {"Merkmale", Merkmale, {}},
   {"Probe", Probe, {}})
 -- Neue Schreibweise: steht direkt hinter dem Namen eine Tabelle, ist das die Probe und ersetzt Probe1 bis Probe3.
+-- Probe und Merkmale stehen hinten im Schema und sind nur benannt angebbar.
 function Ritual:unnamed_to_named_for(value)
   local names = {"Name"}
   if type(value[2]) == "table" then
@@ -748,14 +749,14 @@ function Ritual:unnamed_to_named_for(value)
   else
     for i = 2, 4 do names[i] = self.fields[i][1] end
   end
-  for i = 5, #self.fields - 1 do names[#names + 1] = self.fields[i][1] end
+  for i = 5, #self.fields - 2 do names[#names + 1] = self.fields[i][1] end
   return names
 end
 local Ritualkenntnis = d.Row:def({name = "Ritualkenntnis", description = "Ein Ritualkenntnis-Wert einer bestimmten Tradition."},
   {"Name", String}, {"Steigerung", SteigSpalte, "E"}, {"Wert", OptNum, {}})
 local ZauberWirkung = d.Multivalue:def({name = "ZauberWirkung", description = "Wirkung eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
 local ZauberModifikationen = d.Multivalue:def({name = "ZauberModifikationen", description = "Modifikationen und Varianten eines Zaubers: ein einzelner String oder eine Liste von Strings, die jeweils eine eigene Zeile bilden."}, String)
-local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Die optionalen, benannten Felder Wirkung, Dauer, Kosten, Wirkungsdauer, Reichweite, Ziel, Modifikationen und Technik stehen hinten und werden nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten ZfW und Merkmale. Dauer, Kosten und Wirkungsdauer (Spalte WD) sind Freitext (z.B. 2 Aktionen, 5 AsP). Reichweite (Spalte Reichw.) und Ziel sind ein String oder eine Liste von Strings, je eine Zeile. Modifikationen (Spalte Modifikationen / Varianten) steht hinter der Wirkung und ist wie diese ein String oder eine Liste von Strings, je eine Zeile. Technik (Spalte Technik) steht hinter den Modifikationen, direkt vor Merkmale, und ist ein String. Alle diese Felder sind optional. Die Spalten erscheinen nur, wenn mindestens ein Zauber einen Wert hat, und werden mit dem breitesten Eintrag breiter, bevor dieser umbricht. Im Querformat steht Komp hinter Rep. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
+local Zauber = d.Row:def({name = "Zauber", description = "Ein Zauber. Die Probe wird entweder als Tabelle direkt hinter dem Namen angegeben (siehe Probe) oder in der alten Schreibweise als drei einzelne Eigenschaften. Die optionalen, benannten Felder Wirkung, Dauer, Kosten, Wirkungsdauer, Reichweite, Ziel, Modifikationen und Technik stehen hinten; außer Technik werden sie nur auf der Zauberliste im Querformat angezeigt, zwischen den Spalten ZfW und Merkmale. Dauer, Kosten und Wirkungsdauer (Spalte WD) sind Freitext (z.B. 2 Aktionen, 5 AsP). Reichweite (Spalte Reichw.) und Ziel sind ein String oder eine Liste von Strings, je eine Zeile. Modifikationen (Spalte Modifikationen / Varianten) steht hinter der Wirkung und ist wie diese ein String oder eine Liste von Strings, je eine Zeile. Technik ist ein String; die Spalte Technik wird auf der Zauberliste derzeit nicht angezeigt. Alle diese Felder sind optional. Die Spalten erscheinen nur, wenn mindestens ein Zauber einen Wert hat, und werden mit dem breitesten Eintrag breiter, bevor dieser umbricht. Im Querformat steht Komp hinter Rep. Die Seitenzahl ist optional: Beginnt ein unbenannter Eintrag direkt mit dem Namen, entfällt sie. Hat kein einziger Zauber eine Seitenzahl, entfällt die Spalte auf der Zauberliste."},
   {"Seite", OptNum, {}}, {"Name", String}, {"Probe1", BasisEig, ""}, {"Probe2", BasisEig, ""},
   {"Probe3", BasisEig, ""}, {"ZfW", OptNum, {}}, {"Komplexitaet", SteigSpalte},
   {"Merkmale", Merkmale, {}}, {"Repraesentation", Repraesentation, ""},
