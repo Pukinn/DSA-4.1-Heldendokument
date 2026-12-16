@@ -13,3 +13,4 @@ outputs
 result
 **/*.code-workspace
 /test/
+/.test-data/

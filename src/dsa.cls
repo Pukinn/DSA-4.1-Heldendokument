@@ -117,7 +117,6 @@
 \newlength\ritualnamew
 \newlength\ritualprobew
 \newlength\ritualwirkw
-\newlength\rituallen
 \newlength\ritualdauerw
 \newlength\ritualreichw
 \newlength\ritualtechw

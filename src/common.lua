@@ -65,6 +65,113 @@ function common.row(output_funcs, ...)
   end
 end
 
+-- Zerlegt einen Wert, der ein String oder eine Liste von Strings sein kann (Typ Zeilentext), in eine Liste
+-- von Zeilen. Ein leerer String ergibt eine leere Liste.
+function common.zeilen(wert)
+  local zeilen = {}
+  if type(wert) == "string" then
+    if wert ~= "" then
+      zeilen[1] = wert
+    end
+  elseif wert ~= nil then
+    for _, v in ipairs(wert) do
+      zeilen[#zeilen + 1] = tostring(v)
+    end
+  end
+  return zeilen
+end
+
+-- Gibt true zurück, wenn der Wert (String oder Liste von Strings) mindestens eine nicht leere Zeile enthält.
+function common.zeilen_belegt(wert)
+  for _, zeile in ipairs(common.zeilen(wert)) do
+    if zeile:match("%S") then
+      return true
+    end
+  end
+  return false
+end
+
+-- Setzt einen String oder eine Liste von Strings; jeder Eintrag der Liste bildet eine eigene Zeile.
+function common.zeilen_setzen(wert)
+  for j, zeile in ipairs(common.zeilen(wert)) do
+    if j > 1 then
+      tex.sprint([[\newline ]])
+    end
+    tex.sprint(-2, zeile)
+  end
+end
+
+-- Misst den Inhalt, den inhalt() ausgibt, und setzt die TeX-Länge `laenge` (Name mit Backslash, z.B. "\\zlmodmess")
+-- auf dessen Breite, falls der Inhalt breiter ist. Muss im Schriftkontext der Tabelle aufgerufen werden;
+-- das Ergebnis steht erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
+function common.breite_max(laenge, inhalt)
+  tex.sprint([[\settowidth{\zlmesstmp}{]])
+  inhalt()
+  tex.sprint([[}\ifdim\zlmesstmp>]] .. laenge .. [[ ]] .. laenge .. [[=\zlmesstmp\fi]])
+end
+
+-- Wie breite_max für einen einfachen Text.
+function common.text_breite_max(laenge, text)
+  common.breite_max(laenge, function() tex.sprint(-2, text) end)
+end
+
+-- Misst, wie viele Textzeilen der von zelle() ausgegebene Inhalt in einer Spalte der Breite `breite`
+-- (TeX-Länge als String, z.B. "3cm" oder "\\ritualnamew") belegt, und ruft danach
+-- <setter>(index, zeilen) auf (setter ist der Name einer Lua-Funktion als String).
+-- Die Ergebnisse stehen erst nach dem Ende des \directlua-Aufrufs zur Verfügung.
+function common.zeilen_messen(breite, zentriert, zelle, setter, index)
+  tex.sprint(string.format([[\setbox\zlbox\vbox{\hsize=%s\parindent=0pt %s\noindent ]],
+    breite, zentriert and [[\centering]] or ""))
+  zelle()
+  tex.sprint(string.format([[\par\directlua{%s(%d,\the\prevgraf)}}]], setter, index))
+end
+
+-- Zerlegt einen Namen mit Spezialisierungen in die Textstücke, die jeweils in einer Zeile stehen.
+-- Leere Einträge ({}) in der Liste der Spezialisierungen erzwingen einen Zeilenumbruch; ist der erste
+-- Eintrag {}, wird direkt nach dem Namen umgebrochen (zweiter Rückgabewert true).
+function common.spezialisierungen_zeilen(name, spez)
+  local zeilen = {name}
+  local direkt = false
+  if #spez > 0 then
+    local j = 1
+    if type(spez[j]) == "table" then
+      direkt = true
+      zeilen[#zeilen + 1] = ""
+      j = j + 1
+    else
+      zeilen[#zeilen] = zeilen[#zeilen] .. " "
+    end
+    zeilen[#zeilen] = zeilen[#zeilen] .. "("
+    local first = true
+    while j <= #spez do
+      if first then first = false else zeilen[#zeilen] = zeilen[#zeilen] .. ", " end
+      while type(spez[j]) == "table" do
+        zeilen[#zeilen + 1] = ""
+        j = j + 1
+      end
+      if j > #spez then break end
+      zeilen[#zeilen] = zeilen[#zeilen] .. tostring(spez[j])
+      j = j + 1
+    end
+    zeilen[#zeilen] = zeilen[#zeilen] .. ")"
+  end
+  return zeilen, direkt
+end
+
+-- Gibt den Namen mit seinen Spezialisierungen in Klammern aus.
+function common.name_mit_spezialisierungen(name, spez)
+  local zeilen, direkt = common.spezialisierungen_zeilen(name, spez)
+  for k, zeile in ipairs(zeilen) do
+    if k > 1 then
+      tex.sprint([[\newline]])
+      if k == 2 and direkt then
+        tex.sprint([[\hspace*{-4pt}]])
+      end
+    end
+    tex.sprint(-2, zeile)
+  end
+end
+
 function common.fixed_length_row(l, prepend_empty)
   return function(output_funcs, v)
     desired_num = prepend_empty and l - 1 or l

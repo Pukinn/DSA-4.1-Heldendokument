@@ -49,13 +49,9 @@ local ritual_mit_wirkungsdauer = false
 local ritual_mit_reichweite = false
 local ritual_mit_technik = false
 
-local function nicht_leer(s)
-  return type(s) == "string" and s:match("%S") ~= nil
-end
-
 local function irgendwo_belegt(rituale, anzahl, index)
   for i = 1, anzahl do
-    if nicht_leer(rituale[i][index]) then
+    if common.zeilen_belegt(rituale[i][index]) then
       return true
     end
   end
@@ -70,9 +66,7 @@ local function spaltenbreite_messen(laenge, kopf, rituale, anzahl, index, max_cm
   for i = 1, anzahl do
     local v = rituale[i][index]
     if type(v) == "string" and v ~= "" then
-      tex.sprint([[\settowidth{\rituallen}{]])
-      tex.sprint(-2, v)
-      tex.sprint([[}\ifdim\rituallen>]] .. laenge .. [[ ]] .. laenge .. [[=\rituallen\fi]])
+      common.text_breite_max(laenge, v)
     end
   end
   tex.sprint(string.format(
@@ -88,9 +82,7 @@ local function probenbreite_messen(rituale, anzahl)
   tex.sprint([[\settowidth{\zlprobemin}{XX\textbullet{}XX\textbullet{}XX}]])
   tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\ritualprobew=0pt ]])
   for i = 1, anzahl do
-    tex.sprint([[\settowidth{\rituallen}{]])
-    common.probe_zelle(rituale[i])
-    tex.sprint([[}\ifdim\rituallen>\ritualprobew \ritualprobew=\rituallen\fi]])
+    common.breite_max([[\ritualprobew]], function() common.probe_zelle(rituale[i]) end)
   end
   tex.sprint([[\addtolength{\ritualprobew}{0.5pt}]])
   tex.sprint([[\ifdim\ritualprobew>\zlprobemax \ritualprobew=\zlprobemax\fi]])
@@ -168,15 +160,13 @@ function zauberdokument.ritual_hoehen(num_rows)
   ritual_hoehen_tab = {}
   local rituale = data.Magie.Rituale
   local function messen(i, breite, zentriert, zelle)
-    tex.sprint([[\setbox\zlbox\vbox{\hsize=]] .. breite .. [[\parindent=0pt ]] .. (zentriert and [[\centering]] or "") .. [[\noindent ]])
-    zelle()
-    tex.sprint(string.format([[\par\directlua{zauberdokument.ritual_hoehe_setzen(%d,\the\prevgraf)}}]], i))
+    common.zeilen_messen(breite, zentriert, zelle, "zauberdokument.ritual_hoehe_setzen", i)
   end
   for i = 1, math.min(num_rows, #rituale) do
     local r = rituale[i]
     messen(i, [[\ritualnamew]], false, function() tex.sprint(-2, r[1]) end)
     messen(i, [[\ritualprobew]], true, function() common.probe_zelle(r) end)
-    messen(i, [[\ritualwirkw]], false, function() tex.sprint(-2, r[7]) end)
+    messen(i, [[\ritualwirkw]], false, function() common.zeilen_setzen(r[7]) end)
     if ritual_mit_technik then
       messen(i, [[\ritualtechw]], false, function() tex.sprint(-2, r[RIT_TECHNIK]) end)
     end
@@ -197,6 +187,7 @@ function zauberdokument.ritual_zeilen(num_rows)
 
   local zeilen = {}
   local belegt = 0
+  local wirkung_spalte -- Spalte der Wirkung: String oder Liste von Zeilen
   for i, r in ipairs(data.Magie.Rituale) do
     local h = ritual_hoehen_tab[i] or 1
     if belegt + h > num_rows then break end
@@ -208,10 +199,14 @@ function zauberdokument.ritual_zeilen(num_rows)
     if ritual_mit_wirkungsdauer then add(r[RIT_WIRKUNGSDAUER]) end
     if ritual_mit_reichweite then add(r[RIT_REICHWEITE]) end
     add(r[7])
+    wirkung_spalte = n
     if ritual_mit_technik then add(r[RIT_TECHNIK]) end
     zeilen[i] = z
   end
   local ausgabe = {[2] = function(r) common.probe_zelle(r) end}
+  if wirkung_spalte ~= nil then
+    ausgabe[wirkung_spalte] = common.zeilen_setzen
+  end
   common.inner_rows(zeilen, anzahl_spalten, #zeilen + math.max(0, num_rows - belegt), ausgabe)
 end
 

@@ -29,29 +29,7 @@ function talent.render(value)
 end
 
 function talent.namecol(name, spez)
-  tex.sprint(-2, name)
-  if #spez > 0 then
-    local i = 1
-    if type(spez[i]) == "table" then
-      tex.sprint([[\newline\hspace*{-4pt}]])
-      i = i + 1
-    else
-      tex.sprint(" ")
-    end
-    tex.sprint([[(]])
-    local first = true
-    while i <= #spez do
-      if first then first = false else tex.sprint(", ") end
-      while type(spez[i]) == "table" do
-        tex.sprint([[\newline]])
-        i = i + 1
-      end
-      if i > #spez then break end
-      tex.sprint(-2, spez[i])
-      i = i + 1
-    end
-    tex.sprint(-2, ")")
-  end
+  common.name_mit_spezialisierungen(name, spez)
   tex.sprint([[\hfill]])
   for _, v in ipairs(data.Vorteile.Magisch:getlist("Meisterhandwerk")) do
     if v == name then

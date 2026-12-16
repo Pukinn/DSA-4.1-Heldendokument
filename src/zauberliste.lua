@@ -182,7 +182,7 @@ local ZUSATZ = {
 
 local function irgendwo_belegt(feld)
   for _, z in ipairs(data.Magie.Zauber) do
-    if z[feld] ~= nil and z[feld] ~= "" then
+    if common.zeilen_belegt(z[feld]) then
       return true
     end
   end
@@ -198,37 +198,7 @@ function zauberliste.extra(linewidth_sp)
   tex.sprint(string.format([[\global\zlextra=%dsp]], linewidth_sp - tex.sp(BREITE_HOCH .. "cm")))
 end
 
--- Zerlegt Name und Spezialisierungen eines Zaubers in die Textstücke, die jeweils in einer Zeile stehen
--- (Umbrüche durch leere Tabellen in den Spezialisierungen trennen die Stücke).
-local function name_zeilen(z)
-  local zeilen = {z.Name}
-  local spez = z.Spezialisierungen
-  if #spez > 0 then
-    local j = 1
-    if type(spez[j]) == "table" then
-      zeilen[#zeilen + 1] = ""
-      j = j + 1
-    else
-      zeilen[#zeilen] = zeilen[#zeilen] .. " "
-    end
-    zeilen[#zeilen] = zeilen[#zeilen] .. "("
-    local first = true
-    while j <= #spez do
-      if first then first = false else zeilen[#zeilen] = zeilen[#zeilen] .. ", " end
-      while type(spez[j]) == "table" do
-        zeilen[#zeilen + 1] = ""
-        j = j + 1
-      end
-      if j > #spez then break end
-      zeilen[#zeilen] = zeilen[#zeilen] .. tostring(spez[j])
-      j = j + 1
-    end
-    zeilen[#zeilen] = zeilen[#zeilen] .. ")"
-  end
-  return zeilen
-end
-
-local zelle_merkmale, zelle_modifikationen -- siehe unten
+local zelle_merkmale -- siehe unten
 
 -- Misst in der Schrift der Tabelle die Breite des breitesten Namens (inklusive Spezialisierungen und
 -- Hauszauber-Symbol, nur im Querformat) in \zlmess, die des breitesten Probe-Eintrags in \zlprobemess sowie
@@ -250,41 +220,26 @@ function zauberliste.messen()
   for _, z in ipairs(data.Magie.Zauber) do
     if ist_quer() then
       for _, sp in ipairs(ZUSATZ) do
-        local wert = z[sp.feld]
-        if wert ~= nil and wert ~= "" then
-          tex.sprint([[\settowidth{\zlmesstmp}{]])
-          tex.sprint(-2, wert)
-          tex.sprint([[}\ifdim\zlmesstmp>\]] .. sp.mess .. [[ \]] .. sp.mess .. [[=\zlmesstmp\fi]])
+        for _, zeile in ipairs(common.zeilen(z[sp.feld])) do
+          common.text_breite_max([[\]] .. sp.mess, zeile)
         end
       end
-    end
-    if ist_quer() then
-      if z.Technik ~= "" then
-        tex.sprint([[\settowidth{\zlmesstmp}{]])
-        tex.sprint(-2, z.Technik)
-        tex.sprint([[}\ifdim\zlmesstmp>\zltechmess \zltechmess=\zlmesstmp\fi]])
+      common.text_breite_max([[\zltechmess]], z.Technik)
+      for _, zeile in ipairs(common.zeilen(z.Modifikationen)) do
+        common.text_breite_max([[\zlmodmess]], zeile)
       end
-      for _, zeile in ipairs(z.Modifikationen) do
-        tex.sprint([[\settowidth{\zlmesstmp}{]])
-        tex.sprint(-2, zeile)
-        tex.sprint([[}\ifdim\zlmesstmp>\zlmodmess \zlmodmess=\zlmesstmp\fi]])
-      end
-      tex.sprint([[\settowidth{\zlmesstmp}{]])
-      zelle_merkmale(z)
-      tex.sprint([[}\ifdim\zlmesstmp>\zlmerkmess \zlmerkmess=\zlmesstmp\fi]])
+      common.breite_max([[\zlmerkmess]], function() zelle_merkmale(z) end)
     end
-    tex.sprint([[\settowidth{\zlmesstmp}{]])
-    common.probe_zelle(z)
-    tex.sprint([[}\ifdim\zlmesstmp>\zlprobemess \zlprobemess=\zlmesstmp\fi]])
+    common.breite_max([[\zlprobemess]], function() common.probe_zelle(z) end)
     if ist_quer() then
-      local zeilen = name_zeilen(z)
+      local zeilen = common.spezialisierungen_zeilen(z.Name, z.Spezialisierungen)
       for i, zeile in ipairs(zeilen) do
-        tex.sprint([[\settowidth{\zlmesstmp}{]])
-        tex.sprint(-2, zeile)
-        if i == #zeilen and z.Hauszauber then
-          tex.sprint([[ \faHome]])
-        end
-        tex.sprint([[}\ifdim\zlmesstmp>\zlmess \zlmess=\zlmesstmp\fi]])
+        common.breite_max([[\zlmess]], function()
+          tex.sprint(-2, zeile)
+          if i == #zeilen and z.Hauszauber then
+            tex.sprint([[ \faHome]])
+          end
+        end)
       end
     end
   end
@@ -429,52 +384,19 @@ end
 
 -- Inhalte der Zellen, die mehrzeilig werden können
 local function zelle_name(z)
-  tex.sprint(-2, z.Name)
-  if #z.Spezialisierungen > 0 then
-    local j = 1
-    if type(z.Spezialisierungen[j]) == "table" then
-      tex.sprint([[\newline\hspace*{-4pt}]])
-      j = j + 1
-    else
-      tex.sprint(" ")
-    end
-    tex.sprint("(")
-    local first = true
-    while j <= #z.Spezialisierungen do
-      if first then first = false else tex.sprint(", ") end
-      while type(z.Spezialisierungen[j]) == "table" do
-        tex.sprint([[\newline]])
-        j = j + 1
-      end
-      if j > #z.Spezialisierungen then break end
-      tex.sprint(-2, z.Spezialisierungen[j])
-      j = j + 1
-    end
-    tex.sprint(-2, ")")
-  end
+  common.name_mit_spezialisierungen(z.Name, z.Spezialisierungen)
   if z.Hauszauber then
     tex.sprint([[\hfill\faHome]])
   end
 end
 
-function zelle_modifikationen(z)
-  -- jeder Eintrag der Modifikationen ist eine eigene Zeile
-  for j, zeile in ipairs(z.Modifikationen) do
-    if j > 1 then
-      tex.sprint([[\newline]])
-    end
-    tex.sprint(-2, zeile)
-  end
+-- Wirkung und Modifikationen: jeder Eintrag der Liste ist eine eigene Zeile
+local function zelle_modifikationen(z)
+  common.zeilen_setzen(z.Modifikationen)
 end
 
 local function zelle_wirkung(z)
-  -- jeder Eintrag der Wirkung ist eine eigene Zeile
-  for j, zeile in ipairs(z.Wirkung) do
-    if j > 1 then
-      tex.sprint([[\newline]])
-    end
-    tex.sprint(-2, zeile)
-  end
+  common.zeilen_setzen(z.Wirkung)
 end
 
 function zelle_merkmale(z)
@@ -510,10 +432,7 @@ end
 function zauberliste.hoehen()
   zeilenhoehen = {}
   local function messen(i, breite, zentriert, zelle)
-    tex.sprint(string.format([[\setbox\zlbox\vbox{\hsize=%.5fcm\parindent=0pt %s\noindent ]],
-      breite, zentriert and [[\centering]] or ""))
-    zelle()
-    tex.sprint(string.format([[\par\directlua{zauberliste.hoehe_setzen(%d,\the\prevgraf)}}]], i))
+    common.zeilen_messen(string.format("%.5fcm", breite), zentriert, zelle, "zauberliste.hoehe_setzen", i)
   end
   for i, z in ipairs(data.Magie.Zauber) do
     messen(i, breiten.name, false, function() zelle_name(z) end)
@@ -524,7 +443,7 @@ function zauberliste.hoehen()
       if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end) end
       if mit_tech then messen(i, breiten.tech, false, function() tex.sprint(-2, z.Technik) end) end
       for _, sp in ipairs(ZUSATZ) do
-        if sp.aktiv then messen(i, sp.breite, true, function() tex.sprint(-2, z[sp.feld]) end) end
+        if sp.aktiv then messen(i, sp.breite, true, function() common.zeilen_setzen(z[sp.feld]) end) end
       end
     end
   end
@@ -591,7 +510,7 @@ local function zauberzeile(z)
   if mit_wirkung then
     for _, sp in ipairs(ZUSATZ) do
       if sp.aktiv then
-        tex.sprint(-2, z[sp.feld])
+        common.zeilen_setzen(z[sp.feld])
         tex.sprint("&")
       end
     end
