@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 	
 	"golang.org/x/net/websocket"
 )
@@ -52,6 +53,17 @@ func sendWithStatus(c *websocket.Conn, status byte, content []byte) {
 	content = append(content, status)
 	if err := websocket.Message.Send(c, content); err != nil {
 		os.Stderr.WriteString("While sending to websocket: " + err.Error() + "\n")
+		c.Close()
+		return
+	}
+	// Die Verbindung darf nicht sofort geschlossen werden: Schließt der Server den Socket, bevor der Browser die
+	// (große) Nachricht gelesen und sein Close-Frame beantwortet hat, antwortet das Betriebssystem mit einem Reset
+	// und der Browser verwirft die noch ungelesenen Daten. Das fertige PDF kommt dann nie an. Daher warten wir,
+	// bis der Browser die Verbindung von sich aus schließt (das Skript tut das nach der letzten Nachricht),
+	// höchstens aber eine Weile.
+	c.SetReadDeadline(time.Now().Add(30 * time.Second))
+	var ignored []byte
+	for websocket.Message.Receive(c, &ignored) == nil {
 	}
 	c.Close()
 }
@@ -135,6 +147,7 @@ func (w *Worker) buildPdf(c *websocket.Conn) {
 	if err := validate.Wait(); err != nil {
 		log.Printf("error while validating input: %s\n", err.Error())
 		sendWithStatus(c, 1, checker.fullOutput.Bytes())
+		return
 	}
 	
 	args := []string{"pdf"}

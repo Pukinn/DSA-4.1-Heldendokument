@@ -240,9 +240,23 @@
             socket.send(image.content);
           }
         });
+        let finished = false;
+        socket.addEventListener("close", function (event) {
+          // Reißt die Verbindung ab, bevor das Ergebnis da ist, soll der Dialog nicht ewig weiterlaufen.
+          if (!finished) {
+            showError("Die Verbindung zum Server wurde unterbrochen, bevor das Dokument fertig war " +
+              "(Code " + event.code + "). Bitte versuche es noch einmal.");
+          }
+        });
         socket.addEventListener("message", function (event) {
           const arr = new Uint8Array(event.data);
           const status = arr[arr.length - 1];
+          if (status !== 0) {
+            // Letzte Nachricht: Der Browser schließt die Verbindung selbst. Der Server wartet darauf,
+            // damit das Ergebnis vollständig ankommt, bevor die Verbindung abgebaut wird.
+            finished = true;
+            socket.close();
+          }
           switch (status) {
             case 0:
               progress.value = arr[0];
