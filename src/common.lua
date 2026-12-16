@@ -101,6 +101,44 @@ function common.zeilen_setzen(wert)
   end
 end
 
+-- Zeichnet das Hintergrundkästchen einer Marke (siehe \\zltag in dsa.cls): abgerundetes Rechteck der Breite `wd`,
+-- Höhe `ht` und Tiefe `dp` (in sp), relativ zur aktuellen Position (Grundlinie links).
+--   fuellung  Füllfarbe als Text: ein Grauwert (0 = schwarz, 1 = weiß) oder drei RGB-Werte, z.B. "0.8" oder "0.8 0.9 1"
+--   rand      Grauwert des Randes oder -1 für keinen Rand
+--   randbreite Linienstärke des Randes in pt
+--   radius    Eckenradius in pt (wird auf die halbe Höhe begrenzt)
+--   einzug    Abstand des Kästchens zur Zeilenhöhe oben und unten in pt
+function common.marke(wd, ht, dp, fuellung, rand, randbreite, radius, einzug)
+  local bp = 65781.76
+  local d = rand >= 0 and randbreite / 2 or 0
+  local x0, x1 = d, wd / bp - d
+  local y0, y1 = -dp / bp + einzug + d, ht / bp - einzug - d
+  local r = math.max(0, math.min(radius, (y1 - y0) / 2, (x1 - x0) / 2))
+  local k = r * 0.5523
+  local function f(x) return string.format("%.3f", x) end
+  local function pt(x, y) return f(x) .. " " .. f(y) end
+  local pfad = {
+    pt(x0 + r, y0) .. " m",
+    pt(x1 - r, y0) .. " l",
+    pt(x1 - r + k, y0) .. " " .. pt(x1, y0 + r - k) .. " " .. pt(x1, y0 + r) .. " c",
+    pt(x1, y1 - r) .. " l",
+    pt(x1, y1 - r + k) .. " " .. pt(x1 - r + k, y1) .. " " .. pt(x1 - r, y1) .. " c",
+    pt(x0 + r, y1) .. " l",
+    pt(x0 + r - k, y1) .. " " .. pt(x0, y1 - r + k) .. " " .. pt(x0, y1 - r) .. " c",
+    pt(x0, y0 + r) .. " l",
+    pt(x0, y0 + r - k) .. " " .. pt(x0 + r - k, y0) .. " " .. pt(x0 + r, y0) .. " c",
+    "h",
+  }
+  local _, leerzeichen = fuellung:gsub("%s+", " ")
+  local farben = fuellung .. (leerzeichen >= 2 and " rg " or " g ")
+  local op = "f"
+  if rand >= 0 then
+    farben = farben .. tostring(rand) .. " G " .. f(randbreite) .. " w "
+    op = "B"
+  end
+  tex.sprint(string.format("\\pdfextension literal{q %s%s %s Q}", farben, table.concat(pfad, " "), op))
+end
+
 -- Misst den Inhalt, den inhalt() ausgibt, und setzt die TeX-Länge `laenge` (Name mit Backslash, z.B. "\\zlmodmess")
 -- auf dessen Breite, falls der Inhalt breiter ist. Muss im Schriftkontext der Tabelle aufgerufen werden;
 -- das Ergebnis steht erst nach dem Ende des \directlua-Aufrufs zur Verfügung.

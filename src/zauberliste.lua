@@ -127,6 +127,17 @@ local PROBE_RESERVE = 0.5  -- pt, kleine Reserve, damit der breiteste Eintrag si
 -- mindestens so breit wie "Modifikationen /" der Überschrift, höchstens 120 % von
 -- "KL bei Vertraute/Reit/Haustiere +3 - +5".
 local ZIEL_MAX_FAKTOR = 1.3
+-- Aussehen der Marken (Modifikationen/Varianten): einfarbige Pillen ohne Rand, auf allen Zeilen gleich.
+-- Füllung: Grauwert (0 = schwarz, 1 = weiß) oder drei RGB-Werte als Text, getrennt für graue und weiße
+-- Tabellenzeilen (\rowcolors{2}{white}{gray!30}: die erste Zeile der Tabelle ist grau, die zweite weiß usw.);
+-- rand = -1: kein Rand, sonst Grauwert des Randes. Maße in pt: Randbreite, Eckenradius (große Werte = Pille),
+-- Abstand zur Zeilenhöhe oben/unten, Innenabstand links/rechts, Abstand zwischen Marken.
+local MARKE = {
+  fuellung_auf_grau = "0.78", fuellung_auf_weiss = "0.78",
+  rand = -1, randbreite = 0.4,
+  radius = 99, einzug = 0.5, innen = 3, abstand = 3,
+}
+
 local MOD_MAX_FAKTOR = 1.2
 -- Davor steht die optionale Spalte "Technik" (vor Merkmale): mindestens so breit wie die Überschrift,
 -- höchstens das Dreifache davon.
@@ -197,6 +208,7 @@ function zauberliste.extra(linewidth_sp)
 end
 
 local zelle_merkmale -- siehe unten
+local marken_setzen -- siehe unten
 
 -- Misst in der Schrift der Tabelle die Breite des breitesten Namens (inklusive Spezialisierungen und
 -- Hauszauber-Symbol, nur im Querformat) in \zlmess, die des breitesten Probe-Eintrags in \zlprobemess sowie
@@ -211,6 +223,7 @@ local function woerter_messen(laenge, text)
 end
 
 function zauberliste.messen()
+  tex.sprint(string.format([[\zltagpad=%spt \zltaggap=%spt ]], MARKE.innen, MARKE.abstand))
   tex.sprint([[\settowidth{\zlbul}{\textbullet}]])
   tex.sprint([[\settowidth{\zlprobemin}{MM\textbullet{}MM\textbullet{}MM}]])
   tex.sprint([[\settowidth{\zlprobemax}{XX\textbullet{}XX\textbullet{}XX +Mod.}\zlprobemess=0pt \zlmess=0pt ]])
@@ -240,9 +253,11 @@ function zauberliste.messen()
       end
       common.text_breite_max([[\zltechmess]], z.Technik)
       woerter_messen([[\zltechwort]], z.Technik)
+      -- Modifikationen sind Marken: \zlmodmess = alle Marken eines Zaubers in einer Zeile,
+      -- \zlmodwort = die breiteste einzelne Marke (wird nie umgebrochen)
+      common.breite_max([[\zlmodmess]], function() marken_setzen(z.Modifikationen, nil) end)
       for _, zeile in ipairs(common.zeilen(z.Modifikationen)) do
-        common.text_breite_max([[\zlmodmess]], zeile)
-        woerter_messen([[\zlmodwort]], zeile)
+        common.breite_max([[\zlmodwort]], function() marken_setzen(zeile, nil) end)
       end
       for _, zeile in ipairs(common.merkmale_zeilen(z.Merkmale)) do
         common.text_breite_max([[\zlmerkmess]], zeile)
@@ -339,7 +354,7 @@ function zauberliste.spalten(linewidth_sp)
     mit_mod = mod_belegt()
     mit_tech = TECHNIK_ANZEIGEN and irgendwo_belegt("Technik")
     local modspalte_ = mit_mod and spalte("zlmodmess", "zlmodwort", "zlmodmin", mass("zlmodmin"),
-      tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR, WIRKUNG_PAD) or nil
+      math.max(tex.dimen.zlmodmax / cm * MOD_MAX_FAKTOR, mass("zlmodwort")), WIRKUNG_PAD) or nil
     local techspalte_ = mit_tech and spalte("zltechmess", "zltechwort", "zltechmin", mass("zltechmin"),
       tex.dimen.zltechmin / cm * TECHNIK_MAX_FAKTOR, WIRKUNG_PAD) or nil
     local probespalte = {wunsch = probe, boden = probe_min, breite = probe_min, rand = 0}
@@ -401,12 +416,12 @@ function zauberliste.spalten(linewidth_sp)
     probe = probespalte.breite
     modbreite = modspalte_ and modspalte_.breite or 0
     techbreite = techspalte_ and techspalte_.breite or 0
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{%.5fcm}|%sp{%.5fcm}|%s>{%s}x{%.5fcm}|x{%.5fcm}|x{0.6cm}|x{0.75cm}]],
-      seitenspalte, name, probe, zfw, zusatz, wirkung, modspalte, KEINE_TRENNUNG, merkmale, rep)
+    spec = string.format([[%s>{%s}p{%.5fcm}|x{%.5fcm}|x{%.5fcm}|%sp{%.5fcm}|%s>{%s}x{%.5fcm}|x{%.5fcm}|x{0.6cm}|x{0.75cm}]],
+      seitenspalte, LINKSBUENDIG, name, probe, zfw, zusatz, wirkung, modspalte, KEINE_TRENNUNG, merkmale, rep)
   else
     name = name - mehr + gespart
-    spec = string.format([[%sp{%.5fcm}|x{%.5fcm}|x{%.5fcm}|x{0.6cm}|p{%.5fcm}|x{%.5fcm}|x{0.75cm}]],
-      seitenspalte, name, probe, zfw, merkmale, rep)
+    spec = string.format([[%s>{%s}p{%.5fcm}|x{%.5fcm}|x{%.5fcm}|x{0.6cm}|p{%.5fcm}|x{%.5fcm}|x{0.75cm}]],
+      seitenspalte, LINKSBUENDIG, name, probe, zfw, merkmale, rep)
   end
   breiten = {name = name, probe = probe, wirkung = wirkung, merkmale = merkmale, mod = modbreite, tech = techbreite}
   tex.sprint([[\gdef\zlcols{]] .. spec .. "}")
@@ -447,9 +462,23 @@ local function zelle_name(z)
   end
 end
 
--- Wirkung und Modifikationen: jeder Eintrag der Liste ist eine eigene Zeile
-local function zelle_modifikationen(z)
-  common.zeilen_setzen(z.Modifikationen)
+-- Modifikationen/Varianten: jeder Eintrag der Liste ist eine "Marke" (abgerundetes Kästchen), die nie
+-- umgebrochen wird; mehrere Marken stehen nebeneinander, solange die Spalte breit genug ist.
+-- `parameter` sind die Zeichenparameter für common.marke; nil = nur messen (ohne Zeichnung).
+function marken_setzen(wert, parameter)
+  for j, zeile in ipairs(common.zeilen(wert)) do
+    if j > 1 then
+      tex.sprint([[\hskip 0pt\relax ]])
+    end
+    tex.sprint(parameter and string.format([[\zltag{%s}{]], parameter) or [[\zltagmess{]])
+    tex.sprint(-2, zeile)
+    tex.sprint("}")
+  end
+end
+
+local function zelle_modifikationen(z, nr)
+  local fuellung = (nr or 1) % 2 == 1 and MARKE.fuellung_auf_grau or MARKE.fuellung_auf_weiss
+  marken_setzen(z.Modifikationen, string.format("\"%s\",%s,%s,%s,%s", fuellung, MARKE.rand, MARKE.randbreite, MARKE.radius, MARKE.einzug))
 end
 
 local function zelle_wirkung(z)
@@ -470,12 +499,12 @@ function zauberliste.hoehen()
     common.zeilen_messen(string.format("%.5fcm", breite), zentriert, zelle, "zauberliste.hoehe_setzen", i, vorspann)
   end
   for i, z in ipairs(data.Magie.Zauber) do
-    messen(i, breiten.name, false, function() zelle_name(z) end)
+    messen(i, breiten.name, false, function() zelle_name(z) end, LINKSBUENDIG)
     messen(i, breiten.probe, true, function() common.probe_zelle(z) end)
     messen(i, breiten.merkmale, mit_wirkung, function() zelle_merkmale(z) end, mit_wirkung and KEINE_TRENNUNG or nil)
     if mit_wirkung then
       messen(i, breiten.wirkung, false, function() zelle_wirkung(z) end)
-      if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z) end, LINKSBUENDIG) end
+      if mit_mod then messen(i, breiten.mod, false, function() zelle_modifikationen(z, 1) end, LINKSBUENDIG) end
       if mit_tech then messen(i, breiten.tech, false, function() tex.sprint(-2, z.Technik) end, LINKSBUENDIG) end
       for _, sp in ipairs(ZUSATZ) do
         if sp.aktiv then
@@ -538,7 +567,7 @@ local function leere_zeile()
   end
 end
 
-local function zauberzeile(z)
+local function zauberzeile(z, nr)
   if mit_seite then
     tex.sprint(-2, z.Seite)
     tex.sprint("&")
@@ -559,7 +588,7 @@ local function zauberzeile(z)
     zelle_wirkung(z)
     tex.sprint("&")
     if mit_mod then
-      zelle_modifikationen(z)
+      zelle_modifikationen(z, nr)
       tex.sprint("&")
     end
     if mit_tech then
@@ -599,7 +628,7 @@ function zauberliste.seite(erste, letzte, leer)
   end
   for i=erste,letzte do
     trenner()
-    zauberzeile(zauber[i])
+    zauberzeile(zauber[i], i - erste + 1)
   end
   for i=1,leer do
     trenner()

@@ -175,6 +175,16 @@
 \newdimen\zltechmin
 \newdimen\zltechmess
 \newbox\zlbox
+\newbox\zltagbox
+\newdimen\zltagpad \zltagpad=3pt
+\newdimen\zltaggap \zltaggap=3pt
+% Marke ("Tag") mit abgerundeten Ecken und Hintergrundfarbe: \zltag{Zeichenparameter}{Text} (Parameter siehe
+% common.marke); \zltagmess{Text} nur zum Messen. Der Abstand zur nächsten Marke (\zltaggap) steckt in der Marke
+% selbst; zwischen Marken steht ein umbrechbarer \hskip0pt.
+\newcommand{\zltagmess}[1]{\hbox{\kern\zltagpad #1\kern\zltagpad\kern\zltaggap}}
+\newcommand{\zltag}[2]{%
+  \setbox\zltagbox\hbox{\kern\zltagpad\vrule width0pt height\ht\strutbox depth\dp\strutbox #2\kern\zltagpad}%
+  \hbox{\directlua{common.marke(\number\wd\zltagbox,\number\ht\zltagbox,\number\dp\zltagbox,#1)}\box\zltagbox\kern\zltaggap}}
 % Querformat: wird vor \input der Seite gesetzt (siehe common.pages)
 \newif\ifdsaquer
 \newif\ifdsaquerseite
